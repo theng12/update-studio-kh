@@ -7,7 +7,12 @@ import Foundation
 public enum HelperBundle {
     /// The executable's own file name is the product name: every process list shows it, even when
     /// the process never registers with LaunchServices.
-    public static let helperExecutable = "Studio Launcher KH Helper"
+    public static let helperExecutable = "Studio Launcher KH Agent"
+    /// The bundle that executable lives in, and the names a Mac installed before 2026-11-30 used:
+    /// an upgrade keeps those bundles where they are and this code still runs them.
+    public static let helperBundleName = "Studio Launcher KH Agent.app"
+    public static let legacyHelperBundleNames = ["Studio Launcher KH Helper.app", "Update Studio KH Helper.app"]
+    public static let legacyHelperExecutables = ["Studio Launcher KH Helper", "Update Studio KH Helper"]
     public static let publisherExecutable = "Update Studio KH Publisher"
 
     public struct Spec: Sendable {

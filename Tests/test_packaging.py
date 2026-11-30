@@ -253,17 +253,17 @@ try:
           and os.access(base / "current", os.X_OK) and os.access(home / "Library/KHUpdater/bin/khu-stub", os.X_OK),
           "stub and current binary are executable and versioned")
     job = plistlib.loads(plist.read_bytes())
-    helper = home / "Library/KHUpdater/Studio Launcher KH Helper.app"
+    helper = home / "Library/KHUpdater/Studio Launcher KH Agent.app"
     helper_info = plistlib.loads((helper / "Contents/Info.plist").read_bytes())
-    check(job["ProgramArguments"] == [str(helper / "Contents/MacOS/Studio Launcher KH Helper"), "--base", str(base)]
+    check(job["ProgramArguments"] == [str(helper / "Contents/MacOS/Studio Launcher KH Agent"), "--base", str(base)]
           and str(home) in job["StandardOutPath"] and "__HOME__" not in str(job),
           "plist safely encodes paths with spaces and XML characters")
     check("LSUIElement" not in helper_info
-          and helper_info.get("CFBundleDisplayName") == "Studio Launcher KH Helper"
+          and helper_info.get("CFBundleDisplayName") == "Studio Launcher KH Agent"
           and helper_info.get("CFBundleIdentifier") == "com.khupdater.agent"
-          and os.access(helper / "Contents/MacOS/Studio Launcher KH Helper", os.X_OK),
+          and os.access(helper / "Contents/MacOS/Studio Launcher KH Agent", os.X_OK),
           "the launchd job runs from a named, icon-carrying helper bundle with a Dock icon, not a bare binary")
-    check((helper / "Contents/MacOS/Studio Launcher KH Helper").read_bytes() == (home / "Library/KHUpdater/bin/khu-stub").read_bytes(),
+    check((helper / "Contents/MacOS/Studio Launcher KH Agent").read_bytes() == (home / "Library/KHUpdater/bin/khu-stub").read_bytes(),
           "the helper bundle wraps the supervisor stub, not the agent binary")
     ats = helper_info.get("NSAppTransportSecurity", {})
     domains = ats.get("NSExceptionDomains", {})
@@ -415,15 +415,15 @@ try:
     (legacy_versioned / "Contents/MacOS").mkdir(parents=True)
     (legacy_versioned / "Contents/MacOS/Update Studio KH Helper").write_text("old-versioned-helper")
     result = run(installer, config, h, "--repair")
-    renamed = k / "Studio Launcher KH Helper.app"
+    renamed = k / "Studio Launcher KH Agent.app"
     job = plistlib.loads(p.read_bytes())
     trash = h / "Library/_trash"
-    check(result.returncode == 0 and (renamed / "Contents/MacOS/Studio Launcher KH Helper").is_file()
-          and job["ProgramArguments"][0] == str(renamed / "Contents/MacOS/Studio Launcher KH Helper")
+    check(result.returncode == 0 and (renamed / "Contents/MacOS/Studio Launcher KH Agent").is_file()
+          and job["ProgramArguments"][0] == str(renamed / "Contents/MacOS/Studio Launcher KH Agent")
           and not legacy.exists() and not legacy_versioned.exists()
           and any(x.name.startswith("legacy-helper-app") for x in trash.glob("repair-*/*"))
           and any(x.name.startswith("legacy-versions-1.0.0-helper-app") for x in trash.glob("repair-*/*")),
-          "repair migrates the old helper name to Studio Launcher KH Helper and keeps the old bundles")
+          "repair migrates the old helper name to Studio Launcher KH Agent and keeps the old bundles")
     plists = sorted((h / "Library/LaunchAgents").glob("*.plist"))
     check([x.name for x in plists] == ["com.khupdater.agent.plist"],
           "the migration re-points the one existing job; no second launchd job is created")

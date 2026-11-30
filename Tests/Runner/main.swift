@@ -801,7 +801,7 @@ func stubTests() {
         makeVersion(layout, "1.0.0", script: "exit 0"); makeVersion(layout, "2.0.0", script: "exit 0")
         let sw = StubSwitcher(layout: layout)
         _ = try? sw.install(version: "1.0.0")
-        let helper = (try! layout.helperBundle(for: "1.0.0")).appendingPathComponent("Contents/MacOS/Studio Launcher KH Helper")
+        let helper = (try! layout.helperBundle(for: "1.0.0")).appendingPathComponent("Contents/MacOS/Studio Launcher KH Agent")
         expect(fm.isExecutableFile(atPath: helper.path), "V1 every promoted version carries its helper bundle")
         makeVersion(layout, "3.0.0", script: "exit 0")
         try! Data("not a bundle".utf8).write(to: try! layout.helperBundle(for: "3.0.0"))

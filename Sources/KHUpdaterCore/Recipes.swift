@@ -483,8 +483,9 @@ public enum Recipe {
     /// An install that renamed a bundle can leave a LaunchAgent naming a path that no longer
     /// exists: that job can never start, and its app never runs to repair it. Only the
     /// unambiguous case is fixed — same executable basename, old bundle path gone.
-    static func repairLaunchAgents(installedPath: String, fileManager fm: FileManager) {
-        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents")
+    static func repairLaunchAgents(installedPath: String, fileManager fm: FileManager,
+                                   agentsDirectory: URL? = nil) {
+        let dir = agentsDirectory ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents")
         guard let entries = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return }
         for url in entries where url.pathExtension == "plist" {
             guard let data = try? Data(contentsOf: url),
@@ -492,7 +493,15 @@ public enum Recipe {
                   var args = plist["ProgramArguments"] as? [String], let first = args.first,
                   first.contains("/Contents/MacOS/"), !fm.fileExists(atPath: first) else { continue }
             let executable = URL(fileURLWithPath: first).lastPathComponent
-            let repaired = URL(fileURLWithPath: installedPath).appendingPathComponent("Contents/MacOS/\(executable)").path
+            func path(_ name: String) -> String {
+                URL(fileURLWithPath: installedPath).appendingPathComponent("Contents/MacOS/\(name)").path
+            }
+            var repaired = path(executable)
+            // The helper was renamed on 2026-11-30: a plist naming the old executable is repointed at
+            // the new one in the installed bundle, not left on a path that will never exist again.
+            if !fm.fileExists(atPath: repaired), HelperBundle.legacyHelperExecutables.contains(executable) {
+                repaired = path(HelperBundle.helperExecutable)
+            }
             guard fm.fileExists(atPath: repaired) else { continue }
             args[0] = repaired
             plist["ProgramArguments"] = args

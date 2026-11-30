@@ -13,24 +13,25 @@ func helperRenameTests() {
         try! "#!/bin/sh\nexit 0\n".write(to: binary, atomically: true, encoding: .utf8)
         chmod(binary.path, 0o755)
         func bundle(_ name: String) {
-            let exe = base.appendingPathComponent("versions/\(version)/\(name).app/Contents/MacOS/Studio Launcher KH Helper")
+            let exe = base.appendingPathComponent("versions/\(version)/\(name).app/Contents/MacOS/\(name)")
             try! fm.createDirectory(at: exe.deletingLastPathComponent(), withIntermediateDirectories: true)
             try! "#!/bin/sh\nexit 0\n".write(to: exe, atomically: true, encoding: .utf8)
             chmod(exe.path, 0o755)
         }
         if oldBundle { bundle("Update Studio KH Helper") }
-        if newBundle { bundle("Studio Launcher KH Helper") }
+        if newBundle { bundle("Studio Launcher KH Agent") }
         return binary
     }
 
-    // HR1: a pre-rename version falls back to its bare binary; a renamed one runs from its bundle.
+    // HR1: a pre-rename version runs from the bundle it was installed with; a renamed one runs from the new one.
     let oldBinary = makeVersion("0.1.35", oldBundle: true, newBundle: false)
-    expect(layout.runnable(for: oldBinary).path == oldBinary.path,
-           "HR1 a pre-rename version with only the old bundle runs from its bare binary")
+    let oldRun = layout.runnable(for: oldBinary).path
+    expect(oldRun.hasSuffix("Update Studio KH Helper.app/Contents/MacOS/Update Studio KH Helper"),
+           "HR1 a pre-rename version runs from the bundle it was installed with (\(oldRun))")
     let newBinary = makeVersion("0.1.36", oldBundle: false, newBundle: true)
     let newRun = layout.runnable(for: newBinary).path
-    expect(newRun.hasSuffix("Studio Launcher KH Helper.app/Contents/MacOS/Studio Launcher KH Helper"),
-           "HR1 a renamed version runs from Studio Launcher KH Helper.app")
+    expect(newRun.hasSuffix("Studio Launcher KH Agent.app/Contents/MacOS/Studio Launcher KH Agent"),
+           "HR1 a renamed version runs from Studio Launcher KH Agent.app")
 
     // HR2: rolling back into the pre-rename version still starts from a path that exists. The Mac
     // starts on 0.1.35 (as installed before the rename), then updates to 0.1.36 and rolls back.
@@ -40,16 +41,47 @@ func helperRenameTests() {
     _ = try? switcher.install(version: "0.1.36")
     let back = try? switcher.switchBack()
     let restored = layout.currentBinary().map { layout.runnable(for: $0).path }
-    expect(back == "0.1.35" && restored == oldBinary.path,
-           "HR2 a rollback into a pre-rename version starts from its bare binary (\(back ?? "nil"), \(restored ?? "nil"))")
+    expect(back == "0.1.35" && restored == layout.runnable(for: oldBinary).path,
+           "HR2 a rollback into a pre-rename version starts from that version's own bundle (\(back ?? "nil"), \(restored ?? "nil"))")
 
     // HR3: installing that version again creates the renamed bundle around it and runs from it.
     _ = try? switcher.install(version: "0.1.35")
-    let renamed = try! layout.helperBundle(for: "0.1.35").appendingPathComponent("Contents/MacOS/Studio Launcher KH Helper")
+    let renamed = try! layout.helperBundle(for: "0.1.35").appendingPathComponent("Contents/MacOS/Studio Launcher KH Agent")
     expect(fm.isExecutableFile(atPath: renamed.path) && layout.runnable(for: oldBinary).path == renamed.path,
            "HR3 a version installed after the rename gets the renamed bundle and runs from it")
 
     // HR4: the old bundle is kept, never deleted.
     expect(fm.fileExists(atPath: base.appendingPathComponent("versions/0.1.35/Update Studio KH Helper.app").path),
            "HR4 the pre-rename bundle is left in place")
+
+    // HR5: the name this Mac used until 2026-11-30 still runs from its own bundle, so an upgrade
+    // keeps the product name until that version is replaced.
+    let successor = makeVersion("0.1.90", oldBundle: false, newBundle: false)
+    func helper(_ name: String) {
+        let exe = base.appendingPathComponent("versions/0.1.90/\(name).app/Contents/MacOS/\(name)")
+        try! fm.createDirectory(at: exe.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try! "#!/bin/sh\nexit 0\n".write(to: exe, atomically: true, encoding: .utf8)
+        chmod(exe.path, 0o755)
+    }
+    helper("Studio Launcher KH Helper")
+    let successorRun = layout.runnable(for: successor).path
+    expect(successorRun.hasSuffix("Studio Launcher KH Helper.app/Contents/MacOS/Studio Launcher KH Helper"),
+           "HR5 the 2026-11-30 predecessor bundle still runs from its own executable (\(successorRun))")
+
+    // RP1: a LaunchAgent naming the old helper executable is repointed at the new one, not left on a
+    // path the rename removed for ever.
+    let agents = base.appendingPathComponent("agents")
+    try! fm.createDirectory(at: agents, withIntermediateDirectories: true)
+    let installed = base.appendingPathComponent("K/Studio Launcher KH Agent.app")
+    try! fm.createDirectory(at: installed.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
+    try! "#!/bin/sh\nexit 0\n".write(to: installed.appendingPathComponent("Contents/MacOS/Studio Launcher KH Agent"), atomically: true, encoding: .utf8)
+    let job: [String: Any] = ["Label": "com.khupdater.agent",
+                              "ProgramArguments": [base.appendingPathComponent("K/Studio Launcher KH Helper.app/Contents/MacOS/Studio Launcher KH Helper").path, "--base", "/x"]]
+    let jobURL = agents.appendingPathComponent("com.khupdater.agent.plist")
+    try! PropertyListSerialization.data(fromPropertyList: job, format: .xml, options: 0).write(to: jobURL)
+    Recipe.repairLaunchAgents(installedPath: installed.path, fileManager: fm, agentsDirectory: agents)
+    let repaired = ((try? PropertyListSerialization.propertyList(from: Data(contentsOf: jobURL), format: nil)) as? [String: Any])
+    let firstArg = (repaired?["ProgramArguments"] as? [String])?.first
+    expect(firstArg == installed.appendingPathComponent("Contents/MacOS/Studio Launcher KH Agent").path,
+           "RP1 a job naming the old helper executable is repointed at the new one (\(firstArg ?? "nil"))")
 }
