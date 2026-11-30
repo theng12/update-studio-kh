@@ -53,9 +53,13 @@ public enum HelperBundle {
         let resources = contents.appendingPathComponent("Resources", isDirectory: true)
         try fileManager.createDirectory(at: macos, withIntermediateDirectories: true)
         let executable = macos.appendingPathComponent(spec.executableName)
+        var created = false
         if !fileManager.fileExists(atPath: executable.path) {
-            do { try fileManager.linkItem(at: source, to: executable) }
-            catch { try fileManager.copyItem(at: source, to: executable) }
+            // A copy, never a link: signing the bundle below must not touch the version tree's own
+            // binary, and a bundle whose executable is signed only as a bare binary is refused by
+            // macOS ("code has no resources but signature indicates they must be present").
+            try fileManager.copyItem(at: source, to: executable)
+            created = true
         }
         if let icon = spec.icon, fileManager.fileExists(atPath: icon.path) {
             try fileManager.createDirectory(at: resources, withIntermediateDirectories: true)
@@ -89,10 +93,29 @@ public enum HelperBundle {
         </plist>
         """
         let plistURL = contents.appendingPathComponent("Info.plist")
-        if (try? String(contentsOf: plistURL, encoding: .utf8)) != plist {
-            try AtomicFile.write(Data(plist.utf8), to: plistURL)
-        }
+        let plistChanged = (try? String(contentsOf: plistURL, encoding: .utf8)) != plist
+        if plistChanged { try AtomicFile.write(Data(plist.utf8), to: plistURL) }
+        // The bundle must carry a signature that matches its shape, or LaunchServices refuses it and
+        // the owner sees a "damaged" dialog. Signed once, when the bundle or its plist is made.
+        if created || plistChanged { try sign(out) }
         return executable
+    }
+
+    /// Ad-hoc, in place: the bundle is local to this Mac and never handed to anyone.
+    private static func sign(_ bundle: URL) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+        process.arguments = ["--force", "--sign", "-", bundle.path]
+        process.standardOutput = FileHandle.nullDevice
+        let errors = Pipe()
+        process.standardError = errors
+        try process.run()
+        let data = errors.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            throw khuFail("the helper bundle at \(bundle.path) could not be signed: "
+                + "\(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))")
+        }
     }
 
     private static func xml(_ text: String) -> String {

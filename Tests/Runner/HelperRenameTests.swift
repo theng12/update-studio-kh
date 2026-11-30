@@ -84,4 +84,18 @@ func helperRenameTests() {
     let firstArg = (repaired?["ProgramArguments"] as? [String])?.first
     expect(firstArg == installed.appendingPathComponent("Contents/MacOS/Studio Launcher KH Agent").path,
            "RP1 a job naming the old helper executable is repointed at the new one (\(firstArg ?? "nil"))")
+
+    // HS1: the bundle the agent runs from is signed as a bundle. A bundle whose executable is signed
+    // only as a bare binary is refused by macOS ("code has no resources but signature indicates they
+    // must be present"), which showed the owner a "damaged app" dialog on 2026-11-30.
+    let signed = base.appendingPathComponent("Signed Helper.app")
+    _ = try? HelperBundle.ensure(HelperBundle.Spec(name: "Studio Launcher KH Agent",
+                                                   bundleID: "com.khupdater.agent",
+                                                   executableName: HelperBundle.helperExecutable),
+                                 source: URL(fileURLWithPath: CommandLine.arguments[0]), out: signed)
+    let verdict = (try? SystemShell().run("/usr/bin/codesign",
+                                          arguments: ["--verify", "--deep", "--strict", signed.path],
+                                          timeout: 60))
+    expect(verdict?.exitCode == 0,
+           "HS1 a helper bundle verifies deep and strict (\(verdict?.stderr ?? "no answer"))")
 }

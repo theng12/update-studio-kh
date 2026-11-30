@@ -290,6 +290,13 @@ public final class StubRunner: @unchecked Sendable {
                           icon: icon, dockIcon: true)
     }
     private func namedBinary(_ binary: URL) -> URL {
+        // Only a real Mach-O is wrapped. A bundle around a script is a "damaged app" to macOS, which
+        // showed the owner a Gatekeeper dialog on 2026-11-30 when the test fixtures ran.
+        guard let handle = try? FileHandle(forReadingFrom: binary),
+              let magic = try? handle.read(upToCount: 4), magic.count == 4,
+              [[0xCF, 0xFA, 0xED, 0xFE], [0xCE, 0xFA, 0xED, 0xFE], [0xCA, 0xFE, 0xBA, 0xBE]]
+                .contains(Array(magic)) else { return binary }
+        try? handle.close()
         let version = StubLayout.version(of: binary)
         let icon = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/AppIcon.icns")
         do {
