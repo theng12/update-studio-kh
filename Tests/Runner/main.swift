@@ -4338,6 +4338,11 @@ struct RunnerMain {
             print("TESTS: \(passed) passed, \(failed) failed")
             exit(failed == 0 ? 0 : 1)
         }
+        if ProcessInfo.processInfo.environment["LAST_CHECK_ONLY"] == "1" {
+            lastCheckTests()
+            print("TESTS: \(passed) passed, \(failed) failed")
+            exit(failed == 0 ? 0 : 1)
+        }
         if ProcessInfo.processInfo.environment["JOURNAL_BOUND_ONLY"] == "1" {
             journalBoundTests()
             print("TESTS: \(passed) passed, \(failed) failed")
@@ -4505,6 +4510,7 @@ r41HealthMustHold()
         helperRenameTests()
         staleServeTests()
         journalBoundTests()
+        lastCheckTests()
         updateHoldTests()
         orderQueueTests()
         bulkUpdateTests()

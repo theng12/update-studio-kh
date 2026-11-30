@@ -19,6 +19,19 @@ public struct AgentReport: Codable, Sendable, Equatable {
         self.kind = kind; self.reason = reason; self.at = at; self.lastOkAt = lastOkAt
     }
 
+    /// A check that read a feed, public or the saved one, is a success; the rest are failures whose
+    /// reason a person must see, including in a window opened after the helper restarted.
+    public var succeeded: Bool { kind == "ok" || kind == "public-feed" }
+    public var failureText: String? {
+        guard !succeeded else { return nil }
+        if let reason, !reason.isEmpty { return reason }
+        switch kind {
+        case "unreachable": return "the saved feed could not be reached"
+        case "refused": return "the saved feed refused this Mac"
+        default: return "the check ended with \(kind)"
+        }
+    }
+
     public static func url(stateDir: URL) -> URL { stateDir.appendingPathComponent("last-report.json") }
 
     public static func read(stateDir: URL) -> AgentReport? {

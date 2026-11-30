@@ -50,6 +50,12 @@ final class HelperMenu: NSObject, NSMenuDelegate, NSApplicationDelegate, @unchec
     init(config: AgentConfig, version: String?) {
         self.config = config
         stateDir = URL(fileURLWithPath: config.stateDir); machine = config.machine; self.version = version
+        // A window opened before this process's first check reads the check the helper itself last
+        // recorded, so a failed one says why instead of reading as "Not checked yet".
+        if let report = AgentReport.read(stateDir: stateDir) {
+            lastAttempt = ISO.date(report.at)
+            if report.succeeded { lastRun = lastAttempt } else { lastError = report.failureText }
+        }
     }
 
     /// Only in a logged-in session: without one there is no menu bar, and the agent runs as before.
