@@ -56,6 +56,9 @@ final class HelperMenu: NSObject, NSMenuDelegate, NSApplicationDelegate, @unchec
             lastAttempt = ISO.date(report.at)
             if report.succeeded { lastRun = lastAttempt } else { lastError = report.failureText }
         }
+        // The first paint: this Mac's apps as the last check drew them, every one marked not compared
+        // yet, so the window does not sit on "Checking…" while the first check reads its feed.
+        apps = WindowSnapshot.load(stateDir: stateDir)
     }
 
     /// Only in a logged-in session: without one there is no menu bar, and the agent runs as before.
@@ -145,7 +148,9 @@ final class HelperMenu: NSObject, NSMenuDelegate, NSApplicationDelegate, @unchec
         let ready = apps.filter { $0.managed && !$0.statusOnly && $0.status == HelperApp.updateAvailable }
         installingApp = nil
         active = []
+        let drawn = apps
         lock.unlock()
+        WindowSnapshot.save(drawn, stateDir: stateDir)
         Notifier.announce(ready, stateDir: stateDir)
         DispatchQueue.main.async {
             if self.window != nil { self.reloadSavedConnection() }

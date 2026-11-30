@@ -4338,6 +4338,11 @@ struct RunnerMain {
             print("TESTS: \(passed) passed, \(failed) failed")
             exit(failed == 0 ? 0 : 1)
         }
+        if ProcessInfo.processInfo.environment["WINDOW_SNAPSHOT_ONLY"] == "1" {
+            windowSnapshotTests()
+            print("TESTS: \(passed) passed, \(failed) failed")
+            exit(failed == 0 ? 0 : 1)
+        }
         if ProcessInfo.processInfo.environment["LAST_CHECK_ONLY"] == "1" {
             lastCheckTests()
             print("TESTS: \(passed) passed, \(failed) failed")
@@ -4511,6 +4516,7 @@ r41HealthMustHold()
         staleServeTests()
         journalBoundTests()
         lastCheckTests()
+        windowSnapshotTests()
         updateHoldTests()
         orderQueueTests()
         bulkUpdateTests()
