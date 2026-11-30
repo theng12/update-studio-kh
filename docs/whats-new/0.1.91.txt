@@ -1,0 +1,6 @@
+Studio Launcher KH 0.1.91
+
+- A check that fails says why, even after the Launcher restarts. Before, a window opened after a restart read “Not checked yet” while the saved feed had been unreachable for hours; the window now reads the check the helper itself recorded, with its reason and its time.
+- An install that cannot be finished stops and says so after three tries. Before, a copy at neither the expected version nor the one before it kept its journal and the same failure repeated at every run; the third try retires the journal and names what is installed and what was expected.
+- Running a check from an old copy is refused. If the copy the job starts is a different build from the version this Mac is on, it now stops before serving anything and names both files and both hashes.
+- The helper is called Studio Launcher KH Agent now. Only the name a person sees in Activity Monitor changed: its identifier, its start-at-login item and its job are untouched, and a Mac that still runs an older copy keeps its old name until that copy is replaced.

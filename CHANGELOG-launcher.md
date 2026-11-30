@@ -6,6 +6,13 @@ lines. The **release body is not this file**: `packaging/release-push.sh --summa
 two-or-three-sentence summary, because the feed row is composed from the body and the Launcher card
 shows it.
 
+## 0.1.91 — 2026-11-30
+
+- **A failed check says why, even after a restart.** The page only knew about a failure it had watched happen in its own process; a window opened later read "Not checked yet" while the helper's own record said the saved feed was unreachable. The window is now seeded from that record, in the helper's own words and time.
+- **An install that cannot resolve stops after three tries.** A bundle at neither the expected new version nor the previous one kept its journal and the same failure repeated at every run. Recovery now counts its passes; the third retires the journal and names what is installed, what was expected and what was there before.
+- **A stale copy refuses to serve.** `serve` hashes `bin/khu` against `base/current` at startup and stops with both paths and both hashes rather than running an older build silently.
+- **The helper is named Studio Launcher KH Agent.** Display only: `com.khupdater.agent`, the launchd label and the login item are unchanged, pre-rename versions still run from their own bundle, and a job naming the old executable is repointed at install.
+
 ## 0.1.90 — 2026-11-27
 
 - **The app list no longer waits for artwork.** Each check used to fetch every feed icon it did not already hold, one after another, before the window could draw its first row: on a cold network that is a minute per missing icon, which is how a fresh Mac sat on “Checking…” for minutes. The list is now drawn from what the Mac already has, and the missing icons are fetched afterwards, one at a time, each with its own short ceiling. A slow or dead network costs a placeholder, never the list.
