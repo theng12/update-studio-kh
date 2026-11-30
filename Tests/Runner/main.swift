@@ -4338,6 +4338,11 @@ struct RunnerMain {
             print("TESTS: \(passed) passed, \(failed) failed")
             exit(failed == 0 ? 0 : 1)
         }
+        if ProcessInfo.processInfo.environment["JOURNAL_BOUND_ONLY"] == "1" {
+            journalBoundTests()
+            print("TESTS: \(passed) passed, \(failed) failed")
+            exit(failed == 0 ? 0 : 1)
+        }
         if ProcessInfo.processInfo.environment["HELPER_RETIREMENT_ONLY"] == "1" {
             helperRetirementTests()
             print("TESTS: \(passed) passed, \(failed) failed")
@@ -4499,6 +4504,7 @@ r41HealthMustHold()
         ownedServiceTests()
         helperRenameTests()
         staleServeTests()
+        journalBoundTests()
         updateHoldTests()
         orderQueueTests()
         bulkUpdateTests()
