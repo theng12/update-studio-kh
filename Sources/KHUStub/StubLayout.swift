@@ -31,7 +31,7 @@ public struct StubLayout: Sendable {
     public func helperBundle(for version: String) throws -> URL {
         let safe = try SafeName.component(version, what: "version")
         return versionsDirectory.appendingPathComponent(safe, isDirectory: true)
-            .appendingPathComponent("Studio Launcher KH Helper.app", isDirectory: true)
+            .appendingPathComponent(HelperBundle.helperBundleName, isDirectory: true)
     }
 
     /// What to launch for a version: its helper bundle's executable when that exists, else the
@@ -40,7 +40,17 @@ public struct StubLayout: Sendable {
         let version = Self.version(of: binary)
         guard let bundle = try? helperBundle(for: version) else { return binary }
         let executable = bundle.appendingPathComponent("Contents/MacOS/\(HelperBundle.helperExecutable)")
-        return fileManager.isExecutableFile(atPath: executable.path) ? executable : binary
+        if fileManager.isExecutableFile(atPath: executable.path) { return executable }
+        // A version installed before the 2026-11-30 rename carries the older bundle and executable
+        // names; it still runs from there, so an upgrade keeps its product name until it is replaced.
+        let folder = bundle.deletingLastPathComponent()
+        for name in HelperBundle.legacyHelperBundleNames {
+            for exe in HelperBundle.legacyHelperExecutables {
+                let legacy = folder.appendingPathComponent(name).appendingPathComponent("Contents/MacOS/\(exe)")
+                if fileManager.isExecutableFile(atPath: legacy.path) { return legacy }
+            }
+        }
+        return binary
     }
 
     /// The executable `current` points at, or nil when the link is missing, dangling or not executable.
@@ -112,7 +122,7 @@ public struct StubSwitcher: @unchecked Sendable {
             // The icon travels with every new version's bundle: it is what the Dock shows.
             let icon = Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/AppIcon.icns")
             executable = try HelperBundle.ensure(
-                HelperBundle.Spec(name: "Studio Launcher KH Helper", bundleID: "com.khupdater.agent",
+                HelperBundle.Spec(name: "Studio Launcher KH Agent", bundleID: "com.khupdater.agent",
                                   executableName: HelperBundle.helperExecutable, version: version,
                                   icon: fileManager.fileExists(atPath: icon.path) ? icon : nil, dockIcon: true),
                 source: binary, out: try layout.helperBundle(for: version), fileManager: fileManager)

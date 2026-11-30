@@ -727,6 +727,8 @@ struct KHUMain {
                 i += 1
             }
             guard let f = feed, let s = state else { usage() }
+            // A copy left behind by an install must not serve as if it were this Mac's version.
+            if let stale = StaleServe.refusal(stateDir: URL(fileURLWithPath: s)) { fail(stale) }
             if feedOnly && key != nil { fail("a feed-only host never receives a signing key") }
             // Orders are signed with this key, and the Macs refuse an unsigned or unverifiable one,
             // so a publisher without it can publish but never command.

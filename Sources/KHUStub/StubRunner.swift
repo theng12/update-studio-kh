@@ -285,7 +285,7 @@ public final class StubRunner: @unchecked Sendable {
     /// "the helper runs as a regular app … applicationShouldHandleReopen brings the window back").
     /// 0.1.79 bounds the recycle loop that made it appear 1,605 times; the icon itself stays.
     public static func agentHelperSpec(version: String?, icon: URL?) -> HelperBundle.Spec {
-        HelperBundle.Spec(name: "Studio Launcher KH Helper", bundleID: "com.khupdater.agent",
+        HelperBundle.Spec(name: "Studio Launcher KH Agent", bundleID: "com.khupdater.agent",
                           executableName: HelperBundle.helperExecutable, version: version,
                           icon: icon, dockIcon: true)
     }

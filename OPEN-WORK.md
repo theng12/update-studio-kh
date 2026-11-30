@@ -4,10 +4,6 @@ Only open work for this repo. Update in the same commit whenever work starts, ch
 Keep this file public-safe: no home paths, no hostnames or network addresses, no secrets.
 History belongs in git log and receipts; failure patterns belong to the plugin's issue directory.
 
-- [ ] **A failed check still reads as “Not checked yet”** — after a successful check the page shows
-  the time and source; a check that fails shows neither, and the reason it failed is not on the page,
-  so a Mac on the public feed can fail every check and look merely unchecked. **Next:** render the
-  last check's outcome and reason from the helper's own record, including a failed one.
 - [ ] **The first paint still waits for the first check** — the window shows “Checking…” until a
   check finishes, and a check's own feed reads are bounded at a minute each across several sources,
   so a Mac whose feed cannot be reached still waits before any row appears. 0.1.90 removed the

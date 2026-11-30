@@ -801,7 +801,7 @@ func stubTests() {
         makeVersion(layout, "1.0.0", script: "exit 0"); makeVersion(layout, "2.0.0", script: "exit 0")
         let sw = StubSwitcher(layout: layout)
         _ = try? sw.install(version: "1.0.0")
-        let helper = (try! layout.helperBundle(for: "1.0.0")).appendingPathComponent("Contents/MacOS/Studio Launcher KH Helper")
+        let helper = (try! layout.helperBundle(for: "1.0.0")).appendingPathComponent("Contents/MacOS/Studio Launcher KH Agent")
         expect(fm.isExecutableFile(atPath: helper.path), "V1 every promoted version carries its helper bundle")
         makeVersion(layout, "3.0.0", script: "exit 0")
         try! Data("not a bundle".utf8).write(to: try! layout.helperBundle(for: "3.0.0"))
@@ -4333,6 +4333,21 @@ struct RunnerMain {
             print("TESTS: \(passed) passed, \(failed) failed")
             exit(failed == 0 ? 0 : 1)
         }
+        if ProcessInfo.processInfo.environment["STALE_SERVE_ONLY"] == "1" {
+            staleServeTests()
+            print("TESTS: \(passed) passed, \(failed) failed")
+            exit(failed == 0 ? 0 : 1)
+        }
+        if ProcessInfo.processInfo.environment["LAST_CHECK_ONLY"] == "1" {
+            lastCheckTests()
+            print("TESTS: \(passed) passed, \(failed) failed")
+            exit(failed == 0 ? 0 : 1)
+        }
+        if ProcessInfo.processInfo.environment["JOURNAL_BOUND_ONLY"] == "1" {
+            journalBoundTests()
+            print("TESTS: \(passed) passed, \(failed) failed")
+            exit(failed == 0 ? 0 : 1)
+        }
         if ProcessInfo.processInfo.environment["HELPER_RETIREMENT_ONLY"] == "1" {
             helperRetirementTests()
             print("TESTS: \(passed) passed, \(failed) failed")
@@ -4493,6 +4508,9 @@ r41HealthMustHold()
         oneShotLockTests()
         ownedServiceTests()
         helperRenameTests()
+        staleServeTests()
+        journalBoundTests()
+        lastCheckTests()
         updateHoldTests()
         orderQueueTests()
         bulkUpdateTests()

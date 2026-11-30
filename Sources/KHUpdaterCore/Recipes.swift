@@ -178,6 +178,9 @@ public struct InstallJournal: Codable, Sendable, Equatable {
     public var intent: String? = nil
     /// The already-running owned services to restart after promotion, rollback or process recovery.
     public var serviceLabels: [String]? = nil
+    /// How many recovery passes this journal has already had. A bundle at neither expected version
+    /// cannot become one by retrying, so the count ends the retries instead of repeating forever.
+    public var recoveryAttempts: Int? = nil
 }
 
 public enum Recipe {
@@ -480,8 +483,9 @@ public enum Recipe {
     /// An install that renamed a bundle can leave a LaunchAgent naming a path that no longer
     /// exists: that job can never start, and its app never runs to repair it. Only the
     /// unambiguous case is fixed — same executable basename, old bundle path gone.
-    static func repairLaunchAgents(installedPath: String, fileManager fm: FileManager) {
-        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents")
+    static func repairLaunchAgents(installedPath: String, fileManager fm: FileManager,
+                                   agentsDirectory: URL? = nil) {
+        let dir = agentsDirectory ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents")
         guard let entries = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else { return }
         for url in entries where url.pathExtension == "plist" {
             guard let data = try? Data(contentsOf: url),
@@ -489,7 +493,15 @@ public enum Recipe {
                   var args = plist["ProgramArguments"] as? [String], let first = args.first,
                   first.contains("/Contents/MacOS/"), !fm.fileExists(atPath: first) else { continue }
             let executable = URL(fileURLWithPath: first).lastPathComponent
-            let repaired = URL(fileURLWithPath: installedPath).appendingPathComponent("Contents/MacOS/\(executable)").path
+            func path(_ name: String) -> String {
+                URL(fileURLWithPath: installedPath).appendingPathComponent("Contents/MacOS/\(name)").path
+            }
+            var repaired = path(executable)
+            // The helper was renamed on 2026-11-30: a plist naming the old executable is repointed at
+            // the new one in the installed bundle, not left on a path that will never exist again.
+            if !fm.fileExists(atPath: repaired), HelperBundle.legacyHelperExecutables.contains(executable) {
+                repaired = path(HelperBundle.helperExecutable)
+            }
             guard fm.fileExists(atPath: repaired) else { continue }
             args[0] = repaired
             plist["ProgramArguments"] = args
@@ -827,6 +839,11 @@ public enum Recipe {
 
     /// True while an install this Mac could not finish or undo is still outstanding — the journal is
     /// kept for exactly that reason, so nothing may report that app as settled until it is gone.
+    /// A journal is recovered this many times at most. A bundle at neither the expected new nor the
+    /// previous version will not become one by being retried, so the last pass retires the journal
+    /// and refuses by name instead of looping for ever.
+    public static let recoveryAttemptBound = 3
+
     public static func isUnresolved(stateDir: String, app: String) -> Bool {
         FileManager.default.fileExists(atPath: journalURL(stateDir: stateDir, app: app).path)
     }
@@ -853,7 +870,10 @@ public enum Recipe {
     /// configuration may have changed since, and that must never make recovery judge, launch or
     /// replace a different app — nor throw the journal away because the wrong path looked fine.
     static func recover(_ paths: Paths, control: AppControl, fileManager fm: FileManager) throws -> String {
-        guard let journal = try AtomicFile.readJSON(InstallJournal.self, from: paths.journal) else { return "" }
+        guard var journal = try AtomicFile.readJSON(InstallJournal.self, from: paths.journal) else { return "" }
+        // Counted before the decision, so a journal that is kept says how many times it has been tried.
+        journal.recoveryAttempts = (journal.recoveryAttempts ?? 0) + 1
+        try? AtomicFile.writeJSON(journal, to: paths.journal)
         control.restoreServices(journal.serviceLabels ?? [])
         // A test/hidden instance and an unattended install are never relaunched in the owner's
         // profile, even during recovery.
@@ -905,7 +925,19 @@ public enum Recipe {
             (note, resolved) = finishPromotion(paths, journal: journal, newVersion: version,
                                               control: control, fileManager: fm)
         } else {
-            throw khuFail("recovery found \(found?.version ?? "no readable bundle") at \(journal.installed), neither the expected new nor previous version; journal kept")
+            let attempts = journal.recoveryAttempts ?? 1
+            if attempts >= Self.recoveryAttemptBound {
+                // Terminal: a second pass would find exactly the same bundle. The journal is retired
+                // so the next run starts clean, and the refusal says what is there to fix by hand.
+                try Trash.move(paths.journal, into: paths.trash, fileManager: fm)
+                throw khuFail("recovery stopped after \(attempts) attempts: \(journal.installed) holds "
+                    + "\(found?.version ?? "no readable bundle"), neither the expected new "
+                    + "(\(expectedNew ?? "unknown")) nor the previous version (\(journal.previousVersion ?? "none")); "
+                    + "the journal was retired — install or roll back that app by hand")
+            }
+            throw khuFail("recovery found \(found?.version ?? "no readable bundle") at \(journal.installed), "
+                + "neither the expected new nor previous version; journal kept, attempt \(attempts) of "
+                + "\(Self.recoveryAttemptBound)")
         }
         // The app's own services come back on every recovery path: the bundle in place is the one
         // that should be running, and a job an interrupted run unloaded would otherwise stay down.
