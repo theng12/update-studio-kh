@@ -4333,6 +4333,11 @@ struct RunnerMain {
             print("TESTS: \(passed) passed, \(failed) failed")
             exit(failed == 0 ? 0 : 1)
         }
+        if ProcessInfo.processInfo.environment["STALE_SERVE_ONLY"] == "1" {
+            staleServeTests()
+            print("TESTS: \(passed) passed, \(failed) failed")
+            exit(failed == 0 ? 0 : 1)
+        }
         if ProcessInfo.processInfo.environment["HELPER_RETIREMENT_ONLY"] == "1" {
             helperRetirementTests()
             print("TESTS: \(passed) passed, \(failed) failed")
@@ -4493,6 +4498,7 @@ r41HealthMustHold()
         oneShotLockTests()
         ownedServiceTests()
         helperRenameTests()
+        staleServeTests()
         updateHoldTests()
         orderQueueTests()
         bulkUpdateTests()
