@@ -157,15 +157,19 @@ final class LauncherWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, 
         let cleanup = try? HelperRetirementSettings.load(from: helper.stateDir)
         let hidden = Set(settings.hidden ?? [])
         var rows: [[String: Any]] = []
+        let onDisk = { (path: String?) -> Bool in path.map { FileManager.default.fileExists(atPath: $0) } ?? false }
         for app in apps {
             var row: [String: Any] = [
                 "id": app.app, "name": app.name.isEmpty ? AppNames.display(app.app) : app.name,
                 "status": busy == app.app ? HelperApp.updating : (pending.contains(app.app) ? HelperApp.receiving : app.status),
                 "managed": app.managed, "statusOnly": app.statusOnly, "automatic": app.automatic, "hidden": hidden.contains(app.app),
                 "manuallyInstallable": app.manuallyInstallable, "installable": app.installable,
-                "open": app.bundlePath != nil, "setup": app.setupFolder != nil, "canRollBack": app.canRollBack, "helper": app.app == "updater",
+                "open": onDisk(app.bundlePath), "setup": app.setupFolder != nil, "canRollBack": app.canRollBack, "helper": app.app == "updater",
             ]
-            row["installed"] = app.installed; row["available"] = app.available; row["reason"] = app.reason
+            // The draw reads the disk: an app removed since the last check is "not installed" now,
+            // not minutes later when a scheduled check catches up (owner, 2026-12-01).
+            let installedNow: String? = app.bundlePath != nil ? (onDisk(app.bundlePath) ? app.installed : nil) : app.installed
+            row["installed"] = installedNow; row["available"] = app.available; row["reason"] = app.reason
             row["type"] = serverKnown ? app.feedType : nil
             // The row is here because the app is installed on this Mac, not because the feed lists
             // it: only a feed we actually read can say an app is absent from it (owner, 2026-11-24).
@@ -421,7 +425,7 @@ final class LauncherWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, 
             var h = Set(s.hidden ?? []); if action == "hide" { h.insert(id) } else { h.remove(id) }
             s.hidden = h.sorted(); helper.save(s)
         case "automatic": helper.setAutomatic(id, body["on"] as? Bool ?? false)
-        case "check": helper.rescanSSDs()
+        case "check": helper.checkSources()
             case "fleet": helper.showFleet()
         case "checkExtensions": checkExtensions()
         case "downloadExtension":

@@ -28,13 +28,20 @@ public enum WindowSnapshot {
     }
 
     /// The first paint's rows: what this Mac had last time, and nothing the check has not confirmed.
+    /// The badge is the disk, not the last run: an app removed since the snapshot was written is not
+    /// installed now, so a stale "Installed" never survives the first paint (owner, 2026-12-01).
     public static func load(stateDir: URL) -> [HelperApp] {
         guard let rows = try? AtomicFile.readJSON([Row].self, from: url(stateDir: stateDir)) else { return [] }
         return rows.map { row in
-            var app = HelperApp(app: row.id, installed: row.installed, available: nil,
+            var installed = row.installed
+            var bundlePath = row.bundlePath
+            if let path = bundlePath, !FileManager.default.fileExists(atPath: path) {
+                installed = nil; bundlePath = nil
+            }
+            var app = HelperApp(app: row.id, installed: installed, available: nil,
                                 statusOnly: row.statusOnly, automatic: row.automatic, status: notCompared)
             app.name = row.name
-            app.bundlePath = row.bundlePath
+            app.bundlePath = bundlePath
             return app
         }
     }

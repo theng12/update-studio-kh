@@ -24,32 +24,26 @@ public struct GhReader: GitHubReader {
 
 /// Publishing the generated feed: the exact signed bytes go into the public repo, are read back
 /// from both the commit and the public address, and one asset is downloaded and hash-matched, so
-/// "published" is a measurement rather than an intention.
+/// "published" is a measurement rather than an intention. A row's icons ride beside it under
+/// `artifacts/`, the address `Agent.feedIcon` fetches first, and each is read back anonymously.
 public enum FeedPages {
-    /// Commit `envelope` as `release.json` (only when the bytes differ), then prove it.
-    public static func publish(_ envelope: Data, repo: String, pagesURL: URL? = nil,
+    /// Commit `envelope` as `release.json` (only when the bytes differ), upload the icons it names,
+    /// then prove both from the public address.
+    public static func publish(_ envelope: Data, icons: [FeedIcon] = [], repo: String, pagesURL: URL? = nil,
                                wait: TimeInterval = 180, http: HTTPClient = URLSessionHTTPClient()) throws {
-        var blobSHA: String?
-        var same = false
-        if let held = try? GhReader().json("repos/\(repo)/contents/release.json"),
-           let object = try? JSONSerialization.jsonObject(with: held) as? [String: Any] {
-            let content = (object["content"] as? String).map { $0.filter { !$0.isWhitespace } }
-                .flatMap { Data(base64Encoded: $0) }
-            same = content == envelope
-            blobSHA = object["sha"] as? String
-        }
-        if same {
+        let current = try? fileContent(repo: repo, path: "release.json")
+        if current?.data == envelope {
             print("feed: \(repo)/release.json already holds these exact bytes; no commit made")
         } else {
-            try put(envelope, repo: repo, blobSHA: blobSHA)
-            let back = try GhReader().json("repos/\(repo)/contents/release.json")
-            guard let object = try? JSONSerialization.jsonObject(with: back) as? [String: Any],
-                  let content = (object["content"] as? String).map({ $0.filter { !$0.isWhitespace } })
-                    .flatMap({ Data(base64Encoded: $0) }), content == envelope else {
+            try put(envelope, path: "release.json", message: "release.json: generated from the app repos",
+                    repo: repo, blobSHA: current?.sha)
+            guard (try? fileContent(repo: repo, path: "release.json"))?.data == envelope else {
                 throw khuFail("the committed release.json is not the bytes that were signed")
             }
             print("feed: committed sha256 \(Signing.sha256Hex(envelope)) to \(repo)")
         }
+        // The icons go in beside the feed under `artifacts/`, so a card names an address that answers.
+        upload(icons, repo: repo)
         let pages = pagesURL ?? URL(string: "https://\(repo.split(separator: "/").first ?? "").github.io/\(repo.split(separator: "/").last ?? "")/release.json")!
         // The page proves the publish, not the commit: bounded, and the expiry sentence names the
         // URL, the bytes expected and the bytes still served.
@@ -65,6 +59,7 @@ public enum FeedPages {
                     if let incomplete = verifyOneAsset(envelope: envelope, http: http) {
                         print("published; probe incomplete: \(incomplete)")
                     }
+                    for line in auditIcons(icons, base: iconBase(repo: repo), http: http) { print(line) }
                     return
                 }
                 served = code == 200 ? "sha256 \(Signing.sha256Hex(data))" : "HTTP \(code)"
@@ -105,6 +100,65 @@ public enum FeedPages {
         return "\(app) (\(reason))"
     }
 
+    /// One line per icon read back from the public address: `answers anonymously`, or the required
+    /// `<app> <name> does not answer (<code>); its card shows a placeholder`. Bounded retries, because
+    /// Pages builds the icon and the feed from the same commit and can lag a few seconds behind.
+    static func auditIcons(_ icons: [FeedIcon], base: URL, http: HTTPClient, attempts: Int = 3,
+                           pause: (TimeInterval) -> Void = { Thread.sleep(forTimeInterval: $0) }) -> [String] {
+        let artifacts = base.appendingPathComponent("artifacts")
+        return icons.map { icon in
+            let url = artifacts.appendingPathComponent(icon.name)
+            var code = 0
+            var matched = false
+            for attempt in 1...max(1, attempts) {
+                if let (data, c) = try? http.get(url, headers: [:]) {
+                    code = c
+                    if c == 200, Signing.sha256Hex(data) == Signing.sha256Hex(icon.data) { matched = true; break }
+                }
+                if attempt < attempts { pause(TimeInterval(attempt * 2)) }
+            }
+            if matched { return "icon: \(icon.app) \(icon.name) answers anonymously" }
+            let why = code == 200 ? "wrong bytes" : "\(code == 0 ? 404 : code)"
+            return "icon: \(icon.app) \(icon.name) does not answer (\(why)); its card shows a placeholder"
+        }
+    }
+
+    /// Commit the generated `catalog.json` beside the feed and read it back from the public address,
+    /// so the catalog the page fetches is proven to be the bytes the same run generated.
+    public static func publishCatalog(_ catalog: Data, repo: String, http: HTTPClient = URLSessionHTTPClient(),
+                                      wait: TimeInterval = 120) throws {
+        let current = try? fileContent(repo: repo, path: "catalog.json")
+        if current?.data == catalog {
+            print("catalog: \(repo)/catalog.json already holds these exact bytes; no commit made")
+        } else {
+            try put(catalog, path: "catalog.json", message: "catalog.json: projected from the feed",
+                    repo: repo, blobSHA: current?.sha)
+            guard (try? fileContent(repo: repo, path: "catalog.json"))?.data == catalog else {
+                throw khuFail("the committed catalog.json is not the bytes that were generated")
+            }
+            print("catalog: committed \(catalog.count) bytes to \(repo)")
+        }
+        let pages = iconBase(repo: repo).appendingPathComponent("catalog.json")
+        let deadline = Date().addingTimeInterval(wait)
+        var served = "nothing (no answer)"
+        while Date() < deadline {
+            if let (data, code) = try? http.get(pages, headers: [:]) {
+                if code == 200, data == catalog {
+                    print("catalog: \(pages.absoluteString) serves the generated bytes")
+                    return
+                }
+                served = code == 200 ? "sha256 \(Signing.sha256Hex(data))" : "HTTP \(code)"
+            }
+            Thread.sleep(forTimeInterval: 5)
+        }
+        throw khuFail("\(pages.absoluteString) does not serve catalog.json within \(Int(wait))s (it serves \(served)); the commit was made")
+    }
+
+    /// The public base the feed's own address sits under; icons live beside it under `artifacts/`.
+    static func iconBase(repo: String) -> URL {
+        URL(string: "https://\(repo.split(separator: "/").first ?? "").github.io/\(repo.split(separator: "/").last ?? "")/")!
+    }
+
     /// The address a feed commit carries. Neutral by default, so no pass ever attributes public
     /// feed history to a personal account by forgetting to export a variable; the environment
     /// stays as an override for a pass that must say something else (S001, 2026-11-25).
@@ -113,21 +167,50 @@ public enum FeedPages {
         return given.isEmpty ? "kh-studio@invalid" : given
     }
 
-    private static func put(_ envelope: Data, repo: String, blobSHA: String?) throws {
+    /// The bytes and blob sha of one file already in the Pages repo, or nil when it is not there.
+    static func fileContent(repo: String, path: String) -> (data: Data, sha: String)? {
+        guard let held = try? GhReader().json("repos/\(repo)/contents/\(path)"),
+              let object = try? JSONSerialization.jsonObject(with: held) as? [String: Any],
+              let content = (object["content"] as? String).map({ $0.filter { !$0.isWhitespace } }),
+              let data = Data(base64Encoded: content) else { return nil }
+        return (data, object["sha"] as? String ?? "")
+    }
+
+    /// Upload every icon the feed names to `artifacts/<name>`, skipping ones already identical. A
+    /// failed icon does not fail the publish: the readback's own audit names it as a placeholder.
+    private static func upload(_ icons: [FeedIcon], repo: String) {
+        for icon in icons {
+            do {
+                if let held = try? fileContent(repo: repo, path: "artifacts/\(icon.name)") {
+                    if held.data == icon.data { print("icon: \(repo) already holds \(icon.name)"); continue }
+                    try put(icon.data, path: "artifacts/\(icon.name)", message: "artifacts/\(icon.name): the icon the feed names",
+                            repo: repo, blobSHA: held.sha)
+                } else {
+                    try put(icon.data, path: "artifacts/\(icon.name)", message: "artifacts/\(icon.name): the icon the feed names",
+                            repo: repo, blobSHA: nil)
+                }
+                print("icon: committed \(icon.name) for \(icon.app)")
+            } catch {
+                print("icon: \(icon.app) \(icon.name) could not be committed (\(error))")
+            }
+        }
+    }
+
+    private static func put(_ data: Data, path: String, message: String, repo: String, blobSHA: String?) throws {
         // The address is supplied by the machine that publishes, never compiled into the app: a
         // personal address written into the source ships inside every copy (measured 2026-11-25,
         // Launcher 0.1.82). It is neutral unless the pass names one.
         let email = commitEmail()
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-        var arguments = ["gh", "api", "-X", "PUT", "repos/\(repo)/contents/release.json",
-                         "-f", "message=release.json: generated from the app repos",
-                         "-f", "content=\(envelope.base64EncodedString())", "-f", "branch=main",
+        var arguments = ["gh", "api", "-X", "PUT", "repos/\(repo)/contents/\(path)",
+                         "-f", "message=\(message)",
+                         "-f", "content=\(data.base64EncodedString())", "-f", "branch=main",
                          "-f", "committer[name]=KH Studio",
                          "-f", "committer[email]=\(email)",
                          "-f", "author[name]=KH Studio",
                          "-f", "author[email]=\(email)"]
-        if let blobSHA { arguments += ["-f", "sha=\(blobSHA)"] }
+        if let blobSHA, !blobSHA.isEmpty { arguments += ["-f", "sha=\(blobSHA)"] }
         process.arguments = arguments
         let err = Pipe()
         process.standardError = err
@@ -137,7 +220,7 @@ public enum FeedPages {
             .trimmingCharacters(in: .whitespacesAndNewlines)
         process.waitUntilExit()
         guard process.terminationStatus == 0 else {
-            throw khuFail("committing release.json to \(repo) failed: \(said.isEmpty ? "exit \(process.terminationStatus)" : said)")
+            throw khuFail("committing \(path) to \(repo) failed: \(said.isEmpty ? "exit \(process.terminationStatus)" : said)")
         }
     }
 }

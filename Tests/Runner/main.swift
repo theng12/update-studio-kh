@@ -4385,6 +4385,7 @@ struct RunnerMain {
         }
         if ProcessInfo.processInfo.environment["FG_ONLY"] == "1" {
             feedGeneratorTests()
+            feedCatalogTests()
             publishLockTests()
             print("TESTS: \(passed) passed, \(failed) failed")
             exit(failed == 0 ? 0 : 1)
@@ -4533,6 +4534,7 @@ r41HealthMustHold()
         publisherRetentionTests()
         publisherCompletenessTests()
         feedGeneratorTests()
+            feedCatalogTests()
             publishLockTests()
         connectionReloadTests()
         connectionWindowTests()

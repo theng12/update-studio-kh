@@ -4,21 +4,12 @@ Only open work for this repo. Update in the same commit whenever work starts, ch
 Keep this file public-safe: no home paths, no hostnames or network addresses, no secrets.
 History belongs in git log and receipts; failure patterns belong to the plugin's issue directory.
 
-- [ ] **The first paint still waits for the first check** — the window shows “Checking…” until a
-  check finishes, and a check's own feed reads are bounded at a minute each across several sources,
-  so a Mac whose feed cannot be reached still waits before any row appears. 0.1.90 removed the
-  artwork from that wait, not the check itself. **Next:** draw the apps installed on this Mac from
-  disk on the first paint, marked as not yet compared with the feed, and let the check's rows
-  replace them.
-- [ ] **Feed artwork is named but published nowhere** — measured 2026-11-30 on the live feed: 7 of 14
-  rows name an `<sha>-icon.png` and the other 7 name none, and every named address still answers 404,
-  so a fresh Mac draws a placeholder on every card. 0.1.90 stops the list waiting on them and draws
-  an installed app from its own bundle; it cannot invent artwork. **Next:** the feed producer
-  publishes the icons the rows name — beside each release's own assets or beside the feed, which
-  `Agent.feedIcon` tries — and rows with no icon field get one from their app's bundle at publish
-  time. The feed build should also print one line per row whose icon does not answer anonymously
-  (`icon: <app> <name> does not answer (404); its card shows a placeholder`), so a row pointing at
-  nothing is never silent.
+- [ ] **`catalog.json` is generated, but rows still lack `min_macos`** — the feed producer now projects
+  a catalog from the same signed rows on every publish and refuses (naming the app and the field)
+  rather than write a partial file. The one value a row does not yet carry is `min_macos`, read from
+  the shipped bundle; until each app's row carries it in `extras`, the catalog is refused and the
+  served file is left untouched. **Next:** capture `min_macos` from each release's bundle at publish
+  time so every row gains it, then the page (its own repo) renders the generated file.
 - [ ] **A rotate-then-hold readback on the Gateway test Mac is still owed** — 0.1.90 reads each app's
   own `KHHoldTokenFile`, refuses with the file's path when a declared file is missing, and uses the
   shared file only when the plist names none; the contract is measured on this Mac. The Gateway test
