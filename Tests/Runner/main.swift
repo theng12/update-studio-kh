@@ -783,7 +783,14 @@ func stubTests() {
         makeVersion(layout, "2.0.0", script: "echo new >> \(seen.path); exit 0")
         try! fm.createSymbolicLink(atPath: layout.currentLink.path, withDestinationPath: (try! layout.binary(for: "1.0.0")).path)
         let target = (try! layout.binary(for: "2.0.0")).path
-        DispatchQueue.global().asyncAfter(deadline: .now() + 0.5) {
+        // Move `current` only once the first version has really run. A fixed 0.5 s timer raced the
+        // stub's first exec under load and flaked about one run in three (it saw only ["new"]); the
+        // point is a RUNNING stub following the link, not two processes beating a timer.
+        DispatchQueue.global().async {
+            let waitUntil = Mono.now() + 10
+            while Mono.now() < waitUntil, ((try? String(contentsOf: seen, encoding: .utf8)) ?? "").isEmpty {
+                Thread.sleep(forTimeInterval: 0.02)
+            }
             let fresh = layout.base.appendingPathComponent(".current.tmp")
             try? fm.removeItem(at: fresh)
             try? fm.createSymbolicLink(atPath: fresh.path, withDestinationPath: target)
@@ -793,7 +800,7 @@ func stubTests() {
         let code = StubRunner(layout: layout, childArguments: [], pollInterval: 0.05, restartDelay: 0.05,
                               policy: StubPolicy(crashWindow: 30, crashLimit: 3, heartbeatGrace: 30)).run()
         let ran = (try? String(contentsOf: seen, encoding: .utf8))?.split(separator: "\n").map(String.init) ?? []
-        expect(code == 0 && ran == ["old", "new"] && Mono.now() - t0 < 4,
+        expect(code == 0 && ran == ["old", "new"] && Mono.now() - t0 < 8,
                "V1 a running stub follows current when the link moves (ran \(ran), \(Int(Mono.now() - t0)) s)")
     }
     do {
@@ -845,8 +852,11 @@ func stubTests() {
         makeVersion(layout2, "2.0.0", script: #"echo "{\"at\":\"$(date -u -v+1S +%Y-%m-%dT%H:%M:%SZ)\",\"pid\":$$,\"nonce\":\"$KHU_HEARTBEAT_NONCE\"}" > \#(hb2); sleep 2; exit 0"#)
         try! fm.createSymbolicLink(atPath: layout2.currentLink.path, withDestinationPath: (try! layout2.binary(for: "1.0.0")).path)
         _ = try? StubSwitcher(layout: layout2).install(version: "2.0.0")
+        // Grace (3 s) reaches past the child's 2 s life, so a single beat keeps it and the clean exit
+        // settles. With grace 1 the beat expired at the same instant the child exited (start+2 s),
+        // and the poll sometimes rolled back first — a ~1-in-5 flake that read as a product fault.
         let code2 = StubRunner(layout: layout2, childArguments: [], pollInterval: 0.1, restartDelay: 0.05,
-                               policy: StubPolicy(crashWindow: 1, crashLimit: 3, heartbeatGrace: 1)).run()
+                               policy: StubPolicy(crashWindow: 1, crashLimit: 3, heartbeatGrace: 3)).run()
         let settled = (try? JSONDecoder().decode(StubState.self, from: Data(contentsOf: layout2.stateFile)))?.switched_at == nil
         expect(code2 == 0 && layout2.currentBinary().map(StubLayout.version) == "2.0.0" && settled,
                "R11 this child's own heartbeat keeps it, and the switch settles")
