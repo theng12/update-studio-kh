@@ -863,6 +863,25 @@ func feedGeneratorTests() {
         expect(next.feed.apps["hub"]?.notes == "Rewritten after release.",
                "FG27 the next version takes its own body")
     } catch { expect(false, "FG27 fixture: \(error)") }
+
+    // STAMP1 (issue 20261202-1). `published_at` is stamped when the feed is committed, after the asset
+    // reads — not at pass start. A pass that began before a release landed still stamps after that
+    // release's own `published_at`, so the envelope's time is when its rows became true.
+    do {
+        let passStart = Date(timeIntervalSince1970: 1_800_000_000)
+        let releaseLanded = ISO.string(passStart.addingTimeInterval(154))   // 154 s after the pass began
+        let committed = passStart.addingTimeInterval(300)                   // signing, after the reads
+        var row = FeedApp(version: "0.1.130", file: "a.dmg", sha256: String(repeating: "a", count: 64),
+                          bytes: 1, kind: "app-dmg")
+        row.released = releaseLanded
+        var feed = Feed(published_at: ISO.string(passStart), apps: ["business": row])  // as a pass leaves it
+        FeedGenerator.stampForCommit(&feed, at: committed)
+        let stamped = ISO.date(feed.published_at)
+        expect(feed.published_at == ISO.string(committed),
+               "STAMP1 the stamp is the commit moment, not the pass start")
+        expect(stamped != nil && ISO.date(releaseLanded).map { stamped! > $0 } == true,
+               "STAMP1 a pass started before a release landed stamps after that release's published_at")
+    }
 }
 
 /// Drops the first N requests, then serves `body` — the flaky connection a publish actually met.
