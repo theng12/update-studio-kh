@@ -36,6 +36,15 @@ extension HelperMenu {
         window?.reload()
         pacing.wakeByState()
     }
+
+    /// The window's "Check sources": a person's own press, so it runs at once rather than waiting out
+    /// the interval. It re-scans the installer drives and runs a full check, which re-inventories the
+    /// installed apps from disk as well as reading the feed — an uninstall therefore clears its badge
+    /// in this same pass, not at the next scheduled one (owner, 2026-12-01).
+    func checkSources() {
+        pacing.wakeByPerson()
+        rescanSSDs()
+    }
 }
 
 /// The packaged Launcher forwards to the running helper. Raw helper updates must keep that

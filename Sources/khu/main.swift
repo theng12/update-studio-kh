@@ -138,6 +138,8 @@ struct KHUMain {
               --out <file>         write the signed feed here
               --publish --repo <owner/name>
                                    read the public feed, check the difference, then publish
+              --icons-only         with --publish: publish the icons the rows name and give a row with
+                                   none one from its bundle, without reading a repo or moving a version
               --previous <file>    compare against this envelope instead of the public feed
               --refresh-notes <app>...
                                    re-read the release body for that app only, and only when its
@@ -356,6 +358,7 @@ struct KHUMain {
             // come from the release tag's own app-meta.json, else the Launcher repo's registry.
             var reposFile: String?, registryFile: String?, keyArg: String?, out: String?, publishRepo: String?, previousFile: String?
             var publishFlag = false
+            var iconsOnly = false
             var refreshNotes: Set<String> = []
             var frozen: Set<String> = []
             var pins: [FeedPin] = []
@@ -368,6 +371,7 @@ struct KHUMain {
                 case "--key": keyArg = value("--key", &i)
                 case "--out": out = value("--out", &i)
                 case "--publish": publishFlag = true
+                case "--icons-only": iconsOnly = true
                 case "--repo": publishRepo = value("--repo", &i)
                 case "--freeze": frozen.insert(value("--freeze", &i))
                 case "--pin":
@@ -389,6 +393,7 @@ struct KHUMain {
             guard let reposFile, let keyArg else { usage() }
             if publishFlag != (publishRepo != nil) { fail("--publish needs --repo <owner/name>; neither means --out") }
             if publishFlag == (out != nil) { fail("name exactly one of --out <file> and --publish --repo <owner/name>") }
+            if iconsOnly && !publishFlag { fail("--icons-only publishes the bytes the feed names, so it needs --publish --repo <owner/name>") }
             var apps: [String: String] = [:]
             do {
                 for raw in try String(contentsOf: URL(fileURLWithPath: reposFile), encoding: .utf8).split(separator: "\n") {
@@ -423,10 +428,23 @@ struct KHUMain {
                             previousPublic = try JSON.decode(Feed.self, from: feedData)
                         } catch { fail("refused: cannot read the public feed to compare against (\(error)); nothing was published") }
                     }
-                    let made = try FeedGenerator.generate(apps: apps, registry: registry, previous: previousPublic,
-                                                          gh: GhReader(), refreshNotes: refreshNotes, frozen: frozen,
-                                                          pins: pins)
-                    let feed = made.feed
+                    // `--icons-only` is the narrow pass: publish the bytes the feed already names, and give
+                    // each row that has none an icon from its bundle, without reading any repo or moving a
+                    // version. Every other publish regenerates the rows from the repos first.
+                    let made: FeedGeneration? = iconsOnly ? nil : try FeedGenerator.generate(
+                        apps: apps, registry: registry, previous: previousPublic,
+                        gh: GhReader(), refreshNotes: refreshNotes, frozen: frozen, pins: pins)
+                    guard let baseFeed = made?.feed ?? previousPublic else {
+                        fail("--icons-only needs the public feed to hold the rows; nothing was published")
+                    }
+                    let store = IconStore(directory: IconStore.launcherCache, fromBundle: FeedIconDerivation.bundleIcon)
+                    var attached = publishFlag ? FeedGenerator.attachIcons(baseFeed, store: store)
+                        : (feed: baseFeed, icons: [FeedIcon](), lines: [String]())
+                    // An icon-only republish moves no version, but it is a publish: stamp when.
+                    if iconsOnly { attached.feed.published_at = ISO.string(Date()) }
+                    let feed = attached.feed
+                    for line in attached.lines { print(line) }
+                    if let made {
                     for line in made.pinned { print(line) }
                     for line in made.tags { print("tag: \(line)") }
                     for (app, row) in feed.apps.sorted(by: { $0.key < $1.key }) {
@@ -452,6 +470,7 @@ struct KHUMain {
                     // One line per dropped row, naming the app and why. A single summary line hid the
                     // apps inside it, and a silent withdrawal is the defect this replaces.
                     for drop in made.unpublished { print("no row: \(drop)") }
+                    }
                     let envelope = try FeedGenerator.signed(feed, keyFile: URL(fileURLWithPath: keyArg))
                     if let out {
                         try AtomicFile.write(envelope, to: URL(fileURLWithPath: out))
@@ -498,8 +517,15 @@ struct KHUMain {
                             fail("refused: the feed changed something its own publish does not explain; nothing was published.\n\(said)")
                         }
                         print("integrity: \(published.count) row(s) changed, \(removed.count) removed by name; check passed")
-                        try FeedPages.publish(envelope, repo: publishRepo)
+                        try FeedPages.publish(envelope, icons: attached.icons, repo: publishRepo)
                         print("feed: \(feed.apps.count) app(s) published, published_at \(feed.published_at)")
+                        // The catalog is the same run's projection of the same rows. It refuses rather
+                        // than write a partial file; a refusal is named and leaves the served catalog
+                        // untouched, so a row missing a value can never become a blank card.
+                        do {
+                            let catalog = try FeedCatalog.build(feed, base: FeedPages.iconBase(repo: publishRepo))
+                            try FeedPages.publishCatalog(catalog, repo: publishRepo)
+                        } catch { print("catalog: \(error); catalog.json left as it was") }
                     }
                 }
                 if publishRepo != nil {
