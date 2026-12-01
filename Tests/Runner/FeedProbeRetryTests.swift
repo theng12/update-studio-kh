@@ -85,6 +85,23 @@ func feedProbeRetryTests() {
                "IC3 a row with no bundle and no held bytes keeps no icon and says so")
     }
 
+    // IC5. The same bundle read that fills a missing icon also carries `min_macos` into the row's
+    // extras, so the catalog projection can read it (a row with no floor is never catalogued blank).
+    do {
+        let iconBytes = Data("icon-from-bundle".utf8)
+        let facts = BundleFacts(icon: iconBytes, minimumSystem: "13.0")
+        let store = IconStore(directory: nil, fromBundle: { _ in facts })
+        var row = FeedApp(version: "1.0", file: "a.dmg", sha256: String(repeating: "a", count: 64), bytes: 1, kind: "app-dmg")
+        row.bundleID = "com.t.floor"
+        row.url = "https://example.invalid/app.dmg"   // the bundle read is keyed on the release DMG
+        let feed = Feed(published_at: "2026-12-02T00:00:00Z", apps: ["x": row])
+        let out = FeedGenerator.attachIcons(feed, store: store).feed
+        let floor: String? = out.apps["x"]?.extras["min_macos"].flatMap { if case .string(let s) = $0 { return s } else { return nil } }
+        expect(floor == "13.0", "IC5 the bundle read sets the row's min_macos from LSMinimumSystemVersion")
+        expect(out.apps["x"]?.icon == "\(Signing.sha256Hex(iconBytes).prefix(12))-icon.png",
+               "IC5 the same read fills the missing icon")
+    }
+
     // IC4. The readback audit speaks for every icon: one that answers, and the required placeholder line.
     do {
         var ok = FeedApp(version: "1.0", file: "a.dmg", sha256: String(repeating: "a", count: 64), bytes: 1, kind: "app-dmg")

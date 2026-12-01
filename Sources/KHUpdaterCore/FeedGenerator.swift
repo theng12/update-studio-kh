@@ -801,6 +801,14 @@ public enum FeedGenerator {
         try generate(apps: apps, gh: gh, verifier: verifier, now: now).feed
     }
 
+    /// Stamp `published_at` at the moment the feed is committed — after every row's asset has been
+    /// read — not at pass start. A pass that began before a release landed still stamps after that
+    /// release's own `published_at`, so the envelope's time is when its rows' facts became true
+    /// (issue 20261202-1). The CLI calls this once, immediately before signing.
+    public static func stampForCommit(_ feed: inout Feed, at date: Date = Date()) {
+        feed.published_at = ISO.string(date)
+    }
+
     /// The signed envelope for those bytes, exactly what a client verifies. The signature is
     /// verified here with the key's own public half before anything can be written: a bad key or a
     /// mis-encoded feed fails before it reaches `main`, never after.

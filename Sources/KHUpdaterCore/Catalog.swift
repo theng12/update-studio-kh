@@ -11,6 +11,9 @@ public struct AppMeta: Sendable, Equatable {
     public var bundleName: String
     public var version: String
     public var iconPNG: Data?
+    /// The bundle's `LSMinimumSystemVersion`, the value the catalog projects as `min_macos`. Optional
+    /// and last so every existing `AppMeta(...)` call keeps its shape.
+    public var minimumSystem: String? = nil
 
     public static func read(app path: String) throws -> AppMeta {
         let info = try BundleInfo.read(path)
@@ -18,7 +21,8 @@ public struct AppMeta: Sendable, Equatable {
             .flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] } ?? [:]
         let file = URL(fileURLWithPath: path).lastPathComponent
         let name = (plist["CFBundleDisplayName"] as? String) ?? (plist["CFBundleName"] as? String) ?? String(file.dropLast(4))
-        return AppMeta(name: name, bundleID: info.identifier, bundleName: file, version: info.version, iconPNG: iconPNG(forFile: path))
+        return AppMeta(name: name, bundleID: info.identifier, bundleName: file, version: info.version,
+                       iconPNG: iconPNG(forFile: path), minimumSystem: plist["LSMinimumSystemVersion"] as? String)
     }
 
     /// The single app inside a DMG, read read-only and detached again.

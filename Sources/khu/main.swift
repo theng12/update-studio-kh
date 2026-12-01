@@ -437,12 +437,10 @@ struct KHUMain {
                     guard let baseFeed = made?.feed ?? previousPublic else {
                         fail("--icons-only needs the public feed to hold the rows; nothing was published")
                     }
-                    let store = IconStore(directory: IconStore.launcherCache, fromBundle: FeedIconDerivation.bundleIcon)
-                    var attached = publishFlag ? FeedGenerator.attachIcons(baseFeed, store: store)
+                    let store = IconStore(directory: IconStore.launcherCache, fromBundle: FeedIconDerivation.bundleFacts)
+                    let attached = publishFlag ? FeedGenerator.attachIcons(baseFeed, store: store)
                         : (feed: baseFeed, icons: [FeedIcon](), lines: [String]())
-                    // An icon-only republish moves no version, but it is a publish: stamp when.
-                    if iconsOnly { attached.feed.published_at = ISO.string(Date()) }
-                    let feed = attached.feed
+                    var feed = attached.feed
                     for line in attached.lines { print(line) }
                     if let made {
                     for line in made.pinned { print(line) }
@@ -471,6 +469,10 @@ struct KHUMain {
                     // apps inside it, and a silent withdrawal is the defect this replaces.
                     for drop in made.unpublished { print("no row: \(drop)") }
                     }
+                    // Stamp `published_at` here, at the moment the feed is committed, after every row's
+                    // asset has been read: a pass that began before a release landed still stamps after
+                    // that release's own `published_at` (issue 20261202-1). Not at pass start.
+                    FeedGenerator.stampForCommit(&feed)
                     let envelope = try FeedGenerator.signed(feed, keyFile: URL(fileURLWithPath: keyArg))
                     if let out {
                         try AtomicFile.write(envelope, to: URL(fileURLWithPath: out))
