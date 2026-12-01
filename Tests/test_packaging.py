@@ -263,7 +263,12 @@ try:
           and helper_info.get("CFBundleIdentifier") == "com.khupdater.agent"
           and os.access(helper / "Contents/MacOS/Studio Launcher KH Agent", os.X_OK),
           "the launchd job runs from a named, icon-carrying helper bundle with a Dock icon, not a bare binary")
-    check((helper / "Contents/MacOS/Studio Launcher KH Agent").read_bytes() == (home / "Library/KHUpdater/bin/khu-stub").read_bytes(),
+    # The helper bundle is ad-hoc signed at install, so its executable can no longer match the source
+    # stub byte for byte (the signature changes it). Prove it is the stub by the stub's own usage
+    # banner, which the agent binary does not carry, rather than by a signature-sensitive byte compare.
+    stub_marker = b"usage: khu-stub"
+    check(stub_marker in (helper / "Contents/MacOS/Studio Launcher KH Agent").read_bytes()
+          and stub_marker in (home / "Library/KHUpdater/bin/khu-stub").read_bytes(),
           "the helper bundle wraps the supervisor stub, not the agent binary")
     ats = helper_info.get("NSAppTransportSecurity", {})
     domains = ats.get("NSExceptionDomains", {})
