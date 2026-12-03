@@ -61,10 +61,14 @@ public enum HelperBundle {
             try fileManager.copyItem(at: source, to: executable)
             created = true
         }
+        var iconChanged = false
         if let icon = spec.icon, fileManager.fileExists(atPath: icon.path) {
             try fileManager.createDirectory(at: resources, withIntermediateDirectories: true)
             let dest = resources.appendingPathComponent("AppIcon.icns")
-            if !fileManager.fileExists(atPath: dest.path) { try fileManager.copyItem(at: icon, to: dest) }
+            if !fileManager.fileExists(atPath: dest.path) {
+                try fileManager.copyItem(at: icon, to: dest)
+                iconChanged = true
+            }
         }
         let versionKeys = spec.version.map { """
         <key>CFBundleShortVersionString</key><string>\(xml($0))</string>
@@ -95,10 +99,22 @@ public enum HelperBundle {
         let plistURL = contents.appendingPathComponent("Info.plist")
         let plistChanged = (try? String(contentsOf: plistURL, encoding: .utf8)) != plist
         if plistChanged { try AtomicFile.write(Data(plist.utf8), to: plistURL) }
-        // The bundle must carry a signature that matches its shape, or LaunchServices refuses it and
-        // the owner sees a "damaged" dialog. Signed once, when the bundle or its plist is made.
-        if created || plistChanged { try sign(out) }
+        // The bundle must carry a signature that seals its executable and Resources/, or
+        // LaunchServices refuses it ("code has no resources but signature indicates they must be
+        // present"). Re-sign whenever created, plist/icon changed, or deep verification fails.
+        if created || plistChanged || iconChanged || !isSignedValid(out) { try sign(out) }
         return executable
+    }
+
+    private static func isSignedValid(_ bundle: URL) -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/codesign")
+        process.arguments = ["--verify", "--deep", "--strict", bundle.path]
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return false }
+        process.waitUntilExit()
+        return process.terminationStatus == 0
     }
 
     /// Ad-hoc, in place: the bundle is local to this Mac and never handed to anyone.
@@ -115,6 +131,9 @@ public enum HelperBundle {
         guard process.terminationStatus == 0 else {
             throw khuFail("the helper bundle at \(bundle.path) could not be signed: "
                 + "\(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))")
+        }
+        guard isSignedValid(bundle) else {
+            throw khuFail("the helper bundle at \(bundle.path) failed codesign --verify --deep --strict after signing")
         }
     }
 
