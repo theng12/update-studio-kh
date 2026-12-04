@@ -836,7 +836,9 @@ public enum Connect {
         let fm = FileManager.default
         let trash = Trash.root(in: configFile.deletingLastPathComponent().deletingLastPathComponent())
         let archiveDir = trash.appendingPathComponent(plan.machine)
-        var settings = try JSONSerialization.jsonObject(with: snapshot) as! [String: Any]
+        guard var settings = try JSONSerialization.jsonObject(with: snapshot) as? [String: Any] else {
+            throw khuFail("saved settings file is not a JSON object; nothing was changed")
+        }
         settings["token"] = reply.token
         let renewed = try JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys])
         _ = try JSON.decode(AgentConfig.self, from: renewed)

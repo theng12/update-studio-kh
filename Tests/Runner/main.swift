@@ -2464,7 +2464,14 @@ func launcherTests() {
                && AppNames.display("story") == "Story Studio KH"
                && AppNames.display("updater") == "Studio Launcher KH Helper"
                && AppNames.display("kh-updater-app") == "Update Studio KH"
-               && AppNames.display("media-studio") == "Media Studio KH"
+               && AppNames.display("media-studio") == "Business Studio KH"
+               && AppNames.display("file-studio") == "File Studio KH"
+               && AppNames.display("storage-studio") == "Storage Studio KH"
+               && AppNames.display("wire") == "Wire Studio KH"
+               && AppNames.display("library-studio") == "Library Studio KH"
+               && AppNames.display("relay") == "Relay Studio KH"
+               && AppNames.display("displays-studio") == "Displays Studio KH"
+               && AppNames.display("launcher") == "Studio Launcher KH"
                && AppNames.display("printer-studio") == "Printer Studio KH"
                && AppNames.display("no-such-app") == "no-such-app",
                "L0 the registry carries every canonical label (music-studio included) and an unknown id shows as itself")

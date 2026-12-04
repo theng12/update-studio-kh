@@ -275,8 +275,10 @@ public enum MenuText {
 public enum AppNames {
     // shortcut: display names for the apps this fleet runs; any other id shows as itself. App ids and bundle IDs stay.
     static let names = ["hub": "Hub Studio KH", "story": "Story Studio KH", "gateway": "Gateway Studio KH", "updater": "Studio Launcher KH Helper",
-                        "printer-studio": "Printer Studio KH", "media-studio": "Media Studio KH", "music-studio": "Music Studio KH",
-                        "kh-updater-app": "Update Studio KH"]
+                        "launcher": "Studio Launcher KH", "printer-studio": "Printer Studio KH", "media-studio": "Business Studio KH",
+                        "music-studio": "Music Studio KH", "file-studio": "File Studio KH", "storage-studio": "Storage Studio KH",
+                        "wire": "Wire Studio KH", "library-studio": "Library Studio KH", "relay-studio": "Relay Studio KH",
+                        "relay": "Relay Studio KH", "displays-studio": "Displays Studio KH", "kh-updater-app": "Update Studio KH"]
     public static func display(_ app: String) -> String { names[app] ?? app }
 }
 
