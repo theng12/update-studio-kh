@@ -36,7 +36,7 @@ case "${1:-build}" in
     echo "built build/khu build/khu-stub (universal: $(lipo -archs build/khu))"
     ;;
   test)
-    python3 -B -I Tests/test_startup_refusal.py --output "build/startup-refusal-$(uuidgen)"
+    python3 -B -I Tests/test_startup_refusal.py --output "${TMPDIR:-/tmp}/khu-startup-refusal-$(uuidgen)"
     universal build/khu "${CORE[@]}" Sources/khu/*.swift "${SPARKLE[@]}"
     # ConnectionWindow.swift is compiled with the tests so the first-run window's states are
     # checked headlessly, without a desktop (its test-only surface is behind KHU_TESTS).

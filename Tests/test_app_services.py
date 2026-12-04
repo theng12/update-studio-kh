@@ -416,8 +416,8 @@ def alive(pid: int) -> bool:
 
 
 def scratch(kind: str) -> Path:
-    root = REPO / ".test-tmp"
-    root.mkdir(exist_ok=True)
+    root = Path(tempfile.gettempdir()) / "khu-app-services-tmp"
+    root.mkdir(parents=True, exist_ok=True)
     return Path(tempfile.mkdtemp(prefix="app-services-" + kind + "-", dir=str(root)))
 
 
@@ -550,9 +550,7 @@ class AppServiceRecipeTests(unittest.TestCase):
 
     @staticmethod
     def _trash(directory: Path):
-        # The owner may empty their trash at any time, leaving this repo's `_trash` link dangling:
-        # create what the link points at, not the link itself.
-        trash = (REPO / "_trash" / "test-tmp").resolve()
+        trash = Path(os.environ.get("KHU_TRASH") or (Path(tempfile.gettempdir()) / "khu-app-services-trash"))
         trash.mkdir(parents=True, exist_ok=True)
         directory.rename(trash / (directory.name + "." + uuid.uuid4().hex))
 
