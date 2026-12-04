@@ -2464,7 +2464,7 @@ func launcherTests() {
                && AppNames.display("story") == "Story Studio KH"
                && AppNames.display("updater") == "Studio Launcher KH Helper"
                && AppNames.display("kh-updater-app") == "Update Studio KH"
-               && AppNames.display("media-studio") == "Business Studio KH"
+               && AppNames.display("business-studio") == "Business Studio KH"
                && AppNames.display("file-studio") == "File Studio KH"
                && AppNames.display("storage-studio") == "Storage Studio KH"
                && AppNames.display("wire") == "Wire Studio KH"

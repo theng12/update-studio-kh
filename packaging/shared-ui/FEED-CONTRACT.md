@@ -45,7 +45,7 @@ and symbol are named so a reviewer can check the claim instead of trusting it.
 3. The verified feed is `{ "schema": 1, "published_at": "...", "apps": { "<id>": FeedApp, ... } }`.
    Find **your** entry by `apps[*].bundleID == your CFBundleIdentifier`, not by name
    and not by the id string, which is the Updater's internal key (`hub`, `story`,
-   `media-studio`, …). No entry = this Update Studio does not offer your app:
+   `business-studio`, …). No entry = this Update Studio does not offer your app:
    show **"Not offered by this Update Studio"**, not "Up to date".
 
 4. `FeedApp` fields that matter here: `version`, `name`, `sha256`, `bytes`, `kind`,

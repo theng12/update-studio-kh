@@ -45,7 +45,7 @@
       "hold_since": "0.1.82",
       "kind": "app-dmg"
     },
-    "media-studio": {
+    "business-studio": {
       "name": "Business Studio KH",
       "bundle_id": "com.terranash.mediastudiokh",
       "bundle_name": "Business Studio KH.app",

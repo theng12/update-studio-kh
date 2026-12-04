@@ -89,10 +89,10 @@ func ssdUpdateTests() {
         calls = []
         expect(try run([hub], ctl: running)[0].status == "busy" && calls.isEmpty, "SSD refuses running production apps without a quiet point")
         // No hardcoded app list: any running app is refused, not only hub/story/gateway.
-        let media = app("media-studio")
-        _ = makeApp(folder.appendingPathComponent("media-studio.app"), version: "1.0", id: media.bundleID)
+        let business = app("business-studio")
+        _ = makeApp(folder.appendingPathComponent("business-studio.app"), version: "1.0", id: business.bundleID)
         calls = []
-        expect(try run([media], ctl: running)[0].status == "busy" && calls.isEmpty,
+        expect(try run([business], ctl: running)[0].status == "busy" && calls.isEmpty,
                "SSD refuses any running app, not a hardcoded list")
         // The updater's own Launcher is the one exception: it holds no queue and runs this action.
         calls = []

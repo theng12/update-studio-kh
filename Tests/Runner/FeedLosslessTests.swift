@@ -21,9 +21,9 @@ func feedLosslessTests() {
     {"schema":1,"published_at":"2026-11-22T10:00:00Z",
      "revision_note":{"values":[null,true,9007199254740993,18446744073709551615,0.123456789012345678901]},
      "network":{"feedURLs":["https://example.invalid/release.json"],"hosts":{}},
-     "previous":{"media-studio":{"version":"0.1.121","file":"prior.dmg","sha256":"\(sha)","bytes":123,
+     "previous":{"business-studio":{"version":"0.1.121","file":"prior.dmg","sha256":"\(sha)","bytes":123,
        "kind":"app","previousOnly":true}},
-     "apps":{"media-studio":{"version":"0.1.122","file":"a.dmg","sha256":"\(sha)","bytes":123,
+     "apps":{"business-studio":{"version":"0.1.122","file":"a.dmg","sha256":"\(sha)","bytes":123,
        "kind":"app","type":"media","extensions":["x"],"previousExtensions":["y"]}}}
     """
     let data = Data(json.utf8)
@@ -37,22 +37,22 @@ func feedLosslessTests() {
 
         let feed = try JSON.decode(Feed.self, from: data)
         expect(feed.extras["revision_note"] != nil, "FL1 an unknown top-level field survives decoding")
-        expect(feed.apps["media-studio"]?.extras["extensions"] != nil
-               && feed.apps["media-studio"]?.extras["previousExtensions"] != nil,
+        expect(feed.apps["business-studio"]?.extras["extensions"] != nil
+               && feed.apps["business-studio"]?.extras["previousExtensions"] != nil,
                "FL1 unknown per-app fields survive decoding")
         let text = String(decoding: JSON.encode(feed), as: UTF8.self)
         expect(text.contains("revision_note") && text.contains("extensions") && text.contains("previousExtensions"),
                "FL2 re-encoded JSON still names every unknown field")
         let again = try JSON.decode(Feed.self, from: JSON.encode(feed))
         expect(again == feed, "FL2 a decode/encode round trip is lossless")
-        expect(again.apps["media-studio"]?.version == "0.1.122"
-               && again.apps["media-studio"]?.type == "media"
+        expect(again.apps["business-studio"]?.version == "0.1.122"
+               && again.apps["business-studio"]?.type == "media"
                && again.published_at == "2026-11-22T10:00:00Z",
                "FL2 known fields are unchanged")
         expect(["9007199254740993", "18446744073709551615", "0.123456789012345678901"].allSatisfy { text.contains($0) },
                "FL3 large integers and decimal values retain their precision")
         expect(again.schema == 1 && again.network?.feedURLs == ["https://example.invalid/release.json"]
-               && again.previous?["media-studio"]?.extras["previousOnly"] == .bool(true),
+               && again.previous?["business-studio"]?.extras["previousOnly"] == .bool(true),
                "FL3 schema, network and previous rows survive the round trip")
     } catch { expect(false, "FL fixture: \(error)") }
 
@@ -75,17 +75,17 @@ func feedLosslessTests() {
         let after = try FeedPublisher.loadVerifiedFeed(from: feedDir, publicKey: key.publicKey)
         expect(after?.extras == seed.extras && after?.schema == seed.schema && after?.network == seed.network,
                "FL4 a signed publish keeps top-level metadata")
-        expect(after?.apps["media-studio"] == seed.apps["media-studio"] && after?.previous == seed.previous,
+        expect(after?.apps["business-studio"] == seed.apps["business-studio"] && after?.previous == seed.previous,
                "FL4 a signed publish keeps another app's current and previous rows")
         expect(after?.apps["story"]?.version == "1.4.418", "FL4 the published row is written as usual")
 
-        try FeedPublisher.publishAddressed(feedDir: feedDir, keyFile: keyFile, app: "media-studio", version: "0.1.123",
+        try FeedPublisher.publishAddressed(feedDir: feedDir, keyFile: keyFile, app: "business-studio", version: "0.1.123",
                                   artifact: artifact, kind: "fake-for-tests", allowSame: false,
                                   url: "https://example.test/artifacts/")
         let updated = try FeedPublisher.loadVerifiedFeed(from: feedDir, publicKey: key.publicKey)
-        expect(updated?.apps["media-studio"]?.version == "0.1.123"
-               && updated?.apps["media-studio"]?.extras == seed.apps["media-studio"]?.extras
-               && updated?.previous?["media-studio"]?.extras == seed.apps["media-studio"]?.extras,
+        expect(updated?.apps["business-studio"]?.version == "0.1.123"
+               && updated?.apps["business-studio"]?.extras == seed.apps["business-studio"]?.extras
+               && updated?.previous?["business-studio"]?.extras == seed.apps["business-studio"]?.extras,
                "FL5 a signed publish keeps unknown fields on the updated and displaced rows")
     } catch { expect(false, "FL4 publish fixture: \(error)") }
 }
