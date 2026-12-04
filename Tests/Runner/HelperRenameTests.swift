@@ -98,4 +98,37 @@ func helperRenameTests() {
                                           timeout: 60))
     expect(verdict?.exitCode == 0,
            "HS1 a helper bundle verifies deep and strict (\(verdict?.stderr ?? "no answer"))")
+
+    // HS2: adding an icon to an already-signed helper bundle re-seals the bundle so deep+strict
+    // verification still passes (0.1.91 left an unsealed Resources/AppIcon.icns).
+    let iconFile = base.appendingPathComponent("TestIcon.icns")
+    try! Data("icns-fixture".utf8).write(to: iconFile)
+    _ = try? HelperBundle.ensure(HelperBundle.Spec(name: "Studio Launcher KH Agent",
+                                                   bundleID: "com.khupdater.agent",
+                                                   executableName: HelperBundle.helperExecutable,
+                                                   icon: iconFile),
+                                 source: URL(fileURLWithPath: CommandLine.arguments[0]), out: signed)
+    let afterIcon = (try? SystemShell().run("/usr/bin/codesign",
+                                            arguments: ["--verify", "--deep", "--strict", signed.path],
+                                            timeout: 60))
+    expect(afterIcon?.exitCode == 0 && fm.fileExists(atPath: signed.appendingPathComponent("Contents/Resources/AppIcon.icns").path),
+           "HS2 adding an icon re-seals the helper bundle (\(afterIcon?.stderr ?? "no answer"))")
+
+    // HS3: tampering a sealed helper bundle triggers re-signing on the next ensure and verifies deep+strict.
+    let extraResource = signed.appendingPathComponent("Contents/Resources/tamper.txt")
+    try! Data("unsealed".utf8).write(to: extraResource)
+    let broken = (try? SystemShell().run("/usr/bin/codesign",
+                                         arguments: ["--verify", "--deep", "--strict", signed.path],
+                                         timeout: 60))
+    expect(broken?.exitCode != 0, "HS3 control: an unsealed resource breaks deep+strict verification")
+    _ = try? HelperBundle.ensure(HelperBundle.Spec(name: "Studio Launcher KH Agent",
+                                                   bundleID: "com.khupdater.agent",
+                                                   executableName: HelperBundle.helperExecutable,
+                                                   icon: iconFile),
+                                 source: URL(fileURLWithPath: CommandLine.arguments[0]), out: signed)
+    let healed = (try? SystemShell().run("/usr/bin/codesign",
+                                         arguments: ["--verify", "--deep", "--strict", signed.path],
+                                         timeout: 60))
+    expect(healed?.exitCode == 0,
+           "HS3 ensure heals a bundle whose signature no longer verifies (\(healed?.stderr ?? "no answer"))")
 }

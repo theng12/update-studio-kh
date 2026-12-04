@@ -743,7 +743,11 @@ public enum FeedGenerator {
                 if row.accent == nil { row.accent = old.accent }
                 if row.delta == nil { row.delta = old.delta }
                 if row.security == nil { row.security = old.security }
-                for (key, value) in old.extras where row.extras[key] == nil { row.extras[key] = value }
+                for (key, value) in old.extras where row.extras[key] == nil {
+                    // Re-read min_macos from the new release's bundle whenever an app ships a new version.
+                    if key == "min_macos", old.version != row.version { continue }
+                    row.extras[key] = value
+                }
             }
             // A named row that was not replaced says why, so a named app with no change is never silence.
             if refreshNotes.contains(app), let old = previous?.apps[app], old.version == row.version {

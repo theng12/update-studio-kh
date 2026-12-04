@@ -270,6 +270,11 @@ try:
     check(stub_marker in (helper / "Contents/MacOS/Studio Launcher KH Agent").read_bytes()
           and stub_marker in (home / "Library/KHUpdater/bin/khu-stub").read_bytes(),
           "the helper bundle wraps the supervisor stub, not the agent binary")
+    versioned_helper = base / "versions/1.0.0/Studio Launcher KH Agent.app"
+    for bundle_path, label_name in [(helper, "top-level"), (versioned_helper, "versioned")]:
+        verify = subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(bundle_path)],
+                                capture_output=True, text=True)
+        check(verify.returncode == 0, f"the {label_name} helper bundle passes codesign --verify --deep --strict")
     ats = helper_info.get("NSAppTransportSecurity", {})
     domains = ats.get("NSExceptionDomains", {})
     check(ats.get("NSAllowsArbitraryLoads") is None and set(domains) == {"ts.net"}

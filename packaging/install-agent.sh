@@ -88,6 +88,8 @@ helper_bundle() {
             --id com.khupdater.agent --exec "$source" --executable "Studio Launcher KH Agent" \
             --version "$VERSION" --dock >/dev/null
     fi
+    /usr/bin/codesign --verify --deep --strict "$out" >/dev/null 2>&1 \
+        || fail "Helper bundle signature failed verification at $out; nothing was activated."
 }
 COMMITTED=false
 STOPPED_JOB=false
