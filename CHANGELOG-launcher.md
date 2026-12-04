@@ -6,6 +6,14 @@ lines. The **release body is not this file**: `packaging/release-push.sh --summa
 two-or-three-sentence summary, because the feed row is composed from the body and the Launcher card
 shows it.
 
+## 0.1.92 — 2026-12-05
+
+- **Helper bundles seal and verify strictly.** Updating or adding an icon to a helper bundle re-seals its code signature, and kit installs assert `codesign --verify --deep --strict` before activating.
+- **Minimum macOS requirements stay current.** `khu feed` refreshes `min_macos` from the new release DMG whenever an app bumps its version, preventing stale floors in `catalog.json`.
+- **The Fleet window and menus match Studio Launcher KH.** Retired Update Studio KH labels and stale 1.0.42 notes are replaced with Studio Launcher KH branding and current release notes, and the main menu adds About, Settings (`Cmd+,`), and Window controls.
+- **Honest UI status, confirmations, and cancel actions.** The version pill reads the app bundle version, Start at login reflects real LaunchAgent state, Check sources shows Checking… immediately, Update all asks before installing, modal sheets trap keyboard focus, and SSD updates can be cancelled between apps.
+- **Complete fleet display names and safer JSON parsing.** `media-studio` displays as Business Studio KH alongside the rest of the fleet roster, and static/pairing JSON reads guard against malformed inputs.
+
 ## 0.1.91 — 2026-11-30
 
 - **A failed check says why, even after a restart.** The page only knew about a failure it had watched happen in its own process; a window opened later read "Not checked yet" while the helper's own record said the saved feed was unreachable. The window is now seeded from that record, in the helper's own words and time.

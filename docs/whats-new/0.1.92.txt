@@ -1,0 +1,6 @@
+Studio Launcher KH 0.1.92
+
+- Helper bundles re-seal whenever their icon or metadata changes, and kit installs verify codesign --verify --deep --strict before starting.
+- Feed generation refreshes min_macos from the new release DMG whenever an app version changes.
+- The Fleet window now shows Studio Launcher KH branding and current release notes, and the menu bar adds About, Settings (Cmd+,), and Window controls.
+- Settings shows real LaunchAgent login status, Update all confirms first, Check sources shows Checking… immediately, modal sheets trap Tab focus, and SSD updates can be cancelled between apps.
