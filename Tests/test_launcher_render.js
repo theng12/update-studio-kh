@@ -1114,4 +1114,42 @@ run("tab='extension';render()");
 assert.equal(document.getElementById('instseg').hidden, true, 'F2 the filter is not offered where it would do nothing');
 run("tab='all';render()");
 
+// P2 UI honesty & modal focus checks:
+// 1) Check sources gives immediate Checking… feedback and resets on next render.
+posts.length = 0;
+checkButton.fire('click');
+assert.equal(checkButton.disabled, true, 'P2 Check sources disables during check');
+assert.equal(checkButton.textContent, 'Checking…', 'P2 Check sources shows Checking… immediately');
+assert.deepEqual(posts.map(p => p.action), ['check']);
+render(state(appRows, { lastRun: now, lastDriveScan: now }));
+assert.equal(checkButton.disabled, false, 'P2 Check sources re-enables after render');
+assert.equal(checkButton.textContent, 'Check sources', 'P2 Check sources restores label after render');
+
+// 2) Update all button asks for confirmation first instead of firing immediately.
+posts.length = 0;
+render(state([
+  row({ id: 'a1', name: 'App One', status: 'Update available', installed: '1.0', available: '2.0' }),
+  row({ id: 'a2', name: 'App Two', status: 'Update available', installed: '1.0', available: '2.0' }),
+]));
+document.getElementById('all').fire('click');
+assert.equal(posts.length, 0, 'P2 Update all asks first before posting');
+confirmAction('Update');
+assert.equal(posts.length, 1);
+assert.equal(posts[0].action, 'updateAll', 'P2 Update all posts after confirmation');
+
+// 3) Start at login reflects real LaunchAgent state rather than hardcoding Always on.
+render(state([row()], { startAtLogin: { enabled: false, detail: 'Disabled in macOS Login Items.' } }));
+run('settingsOpen=true;drawSettings()');
+const loginBox = document.querySelectorAll('.scrim.s input[type=checkbox]').find(i => i.parentNode && /Start at login/.test(i.parentNode.textContent));
+assert(loginBox && loginBox.checked === false, 'P2 Start at login shows unchecked when LaunchAgent is disabled');
+assert.match(document.querySelector('.scrim.s .sheet').textContent, /Disabled in macOS Login Items\./);
+
+// 4) Settings sheet traps Tab inside its focusable controls and cleans up on Escape.
+const settingsSheet = document.querySelector('.scrim.s .sheet');
+assert(settingsSheet.contains(document.activeElement), 'P2 opening Settings places focus inside the sheet');
+for (const h of [...(document.handlers.keydown || [])]) h({ key: 'Tab' });
+assert(settingsSheet.contains(document.activeElement), 'P2 Tab stays inside the Settings sheet');
+for (const h of [...(document.handlers.keydown || [])]) h({ key: 'Escape' });
+assert.equal(document.querySelector('.scrim.s'), null, 'P2 Escape closes Settings');
+
 console.log('PASS: Launcher rendering, list columns, update notice, adoption offers, grid and keyboard, source choices and refusal reasons, offline state, delta/fallback bytes, editing focus, Story/Hub routes, Automatic origin, data-flow limits, save feedback, the page’s own What’s New pop-up, the footer group, the fleet control, the click’s immediate feedback, the empty list’s reason, the feed’s missing apps, the Installed / Not installed / All filter, extension cards with their detail window and the Scan drives control');

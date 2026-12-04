@@ -6,9 +6,17 @@ final class SSDUpdateWindow: NSObject, NSWindowDelegate {
     private let output = NSTextView()
     private let status = NSTextField(labelWithString: "Checking this Mac…")
     private let spinner = NSProgressIndicator()
+    private let cancel = NSButton(title: "Cancel", target: nil, action: nil)
     private let done = NSButton(title: "Done", target: nil, action: nil)
+    private let cancelLock = NSLock()
+    private var cancelled = false
     private var finished = false
     private var exitCode: Int32 = 1
+
+    var isCancelled: Bool {
+        cancelLock.lock(); defer { cancelLock.unlock() }
+        return cancelled
+    }
 
     init(volume: URL, version: String) {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 740, height: 520),
@@ -36,12 +44,17 @@ final class SSDUpdateWindow: NSObject, NSWindowDelegate {
         scroll.documentView = output
         spinner.style = .spinning
         spinner.controlSize = .small
+        spinner.setAccessibilityLabel("Updating apps progress")
         spinner.startAnimation(nil)
+        status.setAccessibilityLabel("Update status")
+        cancel.target = self
+        cancel.action = #selector(cancelPressed)
+        cancel.keyEquivalent = "\u{1b}"
         done.target = self
         done.action = #selector(close)
         done.keyEquivalent = "\r"
         done.isEnabled = false
-        let bottom = NSStackView(views: [spinner, status, done])
+        let bottom = NSStackView(views: [spinner, status, cancel, done])
         bottom.orientation = .horizontal
         bottom.spacing = 10
         status.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -73,21 +86,39 @@ final class SSDUpdateWindow: NSObject, NSWindowDelegate {
         finished = true
         spinner.stopAnimation(nil)
         spinner.isHidden = true
+        cancel.isEnabled = false
+        cancel.isHidden = true
         done.isEnabled = true
         exitCode = error == nil ? 0 : 1
-        if let error { append("Could not finish: \(error.localizedDescription)") }
-        status.stringValue = error == nil ? "Finished — review each app’s result." : "Not finished — review the reason above."
+        if let error { append(isCancelled ? "\(error.localizedDescription)" : "Could not finish: \(error.localizedDescription)") }
+        if isCancelled {
+            status.stringValue = "Cancelled — remaining apps were skipped."
+        } else {
+            status.stringValue = error == nil ? "Finished — review each app’s result." : "Not finished — review the reason above."
+        }
+    }
+
+    @objc private func cancelPressed() {
+        cancelLock.lock()
+        let already = cancelled
+        cancelled = true
+        cancelLock.unlock()
+        guard !already, !finished else { return }
+        cancel.isEnabled = false
+        status.stringValue = "Stopping after the current step…"
     }
 
     @objc private func close() { if finished { exit(exitCode) } }
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if finished { exit(exitCode) }
-        status.stringValue = "An app is still being checked. Wait for its result."
+        status.stringValue = isCancelled
+            ? "Stopping after the current step…"
+            : "An app is still being checked. Press Cancel to stop after it finishes."
         return false
     }
 
     static func run(volume: URL, version: String,
-                    operation: @escaping (@escaping (String) -> Void) throws -> Void) -> Never {
+                    operation: @escaping (@escaping (String) -> Void, @escaping () -> Bool) throws -> Void) -> Never {
         let app = NSApplication.shared
         app.setActivationPolicy(.regular)
         app.finishLaunching()
@@ -96,7 +127,7 @@ final class SSDUpdateWindow: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         DispatchQueue.global(qos: .userInitiated).async {
             var failure: Error?
-            do { try operation { line in DispatchQueue.main.async { view.append(line) } } }
+            do { try operation({ line in DispatchQueue.main.async { view.append(line) } }, { view.isCancelled }) }
             catch { failure = error }
             let result = failure
             DispatchQueue.main.async { view.finish(error: result) }

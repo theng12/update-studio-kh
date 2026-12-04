@@ -22,8 +22,15 @@ final class LauncherWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, 
     /// news — and one click can ask for three pushes in the same turn.
     private var pushed = ""
     private var pushQueued = false
-    /// A What's New asked for before the page finished loading; shown once it holds the state.
+    /// A What's New or Settings asked for before the page finished loading; shown once it holds the state.
     private var whatsNewWanted = false
+    private var settingsWanted = false
+    private var loginAgentState: (enabled: Bool, detail: String) = (
+        FileManager.default.fileExists(atPath: FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/LaunchAgents/com.khupdater.agent.plist").path),
+        "Checking login status…"
+    )
+    private var loginProbePending = false
     /// What the connection section of Settings last learned, in memory only: a check that is not
     /// run reads as "Not checked yet", never as passed.
     private struct ConnectionUI {
@@ -117,6 +124,8 @@ final class LauncherWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         pushed = ""; loaded = true; reload()
         if whatsNewWanted { whatsNewWanted = false; askWhatsNew() }
+        if settingsWanted { settingsWanted = false; askSettings() }
+        refreshLoginAgentStatus()
         runConnectionCheck()
         // KHU_PAGE_SCRIPT runs once on the page, for screenshots; nobody sets it in real use.
         if let script = ProcessInfo.processInfo.environment["KHU_PAGE_SCRIPT"], !script.isEmpty {
@@ -128,9 +137,31 @@ final class LauncherWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, 
     func showWhatsNew() {
         if loaded { askWhatsNew() } else { whatsNewWanted = true }
     }
+    func showSettings() {
+        refreshLoginAgentStatus()
+        if loaded { askSettings() } else { settingsWanted = true }
+    }
     private func askWhatsNew() {
         // Queued behind the render a reload() just queued, so the page already holds this version's notes.
         DispatchQueue.main.async { [weak self] in self?.web.evaluateJavaScript("showWhatsNew()") }
+    }
+    private func askSettings() {
+        DispatchQueue.main.async { [weak self] in self?.web.evaluateJavaScript("settingsOpen=true;drawSettings()") }
+    }
+    private func refreshLoginAgentStatus() {
+        guard !loginProbePending else { return }
+        loginProbePending = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let status = Connect.loginAgentStatus()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.loginProbePending = false
+                if self.loginAgentState.enabled != status.enabled || self.loginAgentState.detail != status.detail {
+                    self.loginAgentState = status
+                    self.reload()
+                }
+            }
+        }
     }
 
     /// The apps this Mac manages here: the saved config plus the Launcher's own registrations, the
@@ -197,6 +228,8 @@ final class LauncherWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, 
         let known = Catalog.known(in: helper.stateDir, ssd: ssd)
         // A drive or installed copy is not evidence about what the signed feed carries.
         let missingFromFeed = Self.roster.filter { feedAppIDs?.contains($0.key) == false }.values.sorted()
+        let appVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+            .flatMap { $0.isEmpty ? nil : $0 } ?? helper.version ?? ""
         let state: [String: Any] = [
             "apps": rows, "appTypes": FeedPublisher.appTypes.sorted(), "extensions": extensionDownloads.page,
             "sources": ssd.map(\.volume), "error": error as Any, "lastRun": last.map(ISO.string) as Any,
@@ -205,7 +238,8 @@ final class LauncherWindow: NSObject, NSWindowDelegate, WKScriptMessageHandler, 
             "checkedFeedSource": checkedFeedSource as Any,
             "configuredFeedSource": Connect.sourceName(URL(string: helper.config.feedURL)),
             "lastAttempt": attempt.map(ISO.string) as Any, "serverKnown": serverKnown, "settingsNote": helper.settingsNote as Any,
-            "version": helper.version ?? "", "whatsNew": helper.version.map(WhatsNew.lines(for:)) ?? [],
+            "version": appVersion, "whatsNew": appVersion.isEmpty ? [] : WhatsNew.lines(for: appVersion),
+            "startAtLogin": ["enabled": loginAgentState.enabled, "detail": loginAgentState.detail],
             // Where this Mac's own files live and the cap one reply may carry: the page says both
             // from what the updater really does, never from a number typed into the page.
             "stateDir": helper.stateDir.path, "replyLimitBytes": NSNumber(value: Int64(URLSessionHTTPClient().smallLimit)),

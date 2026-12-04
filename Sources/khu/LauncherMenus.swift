@@ -7,6 +7,10 @@ enum LauncherMenus {
         let menu = NSMenu()
         let applicationItem = NSMenuItem()
         let application = NSMenu(title: "Studio Launcher KH")
+        application.addItem(NSMenuItem(title: "About Studio Launcher KH", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: ""))
+        application.addItem(.separator())
+        application.addItem(NSMenuItem(title: "Settings…", action: #selector(HelperMenu.openSettingsFromMenu), keyEquivalent: ","))
+        application.addItem(.separator())
         application.addItem(NSMenuItem(title: "Hide Studio Launcher KH", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h"))
         application.addItem(.separator())
         application.addItem(NSMenuItem(title: "Quit Studio Launcher KH", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
@@ -23,6 +27,12 @@ enum LauncherMenus {
         }
         editItem.submenu = edit
         menu.addItem(editItem)
+        let windowItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(NSMenuItem(title: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m"))
+        windowMenu.addItem(NSMenuItem(title: "Close Window", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w"))
+        windowItem.submenu = windowMenu
+        menu.addItem(windowItem)
         NSApp.mainMenu = menu
     }
 }

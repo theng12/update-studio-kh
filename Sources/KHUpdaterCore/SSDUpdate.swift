@@ -24,7 +24,8 @@ public enum SSDUpdate {
                            apps: [String: AppConfig] = [:], shell: Shell = SystemShell(),
                            control: ((SSDApp, String) -> AppControl)? = nil,
                            install: ((SSDApp, String, String, AppControl) throws -> RecipeResult)? = nil,
-                           now: Date = Date(), progress: ((SSDUpdateRow) -> Void)? = nil) throws -> [SSDUpdateRow] {
+                           now: Date = Date(), shouldCancel: (() -> Bool)? = nil,
+                           progress: ((SSDUpdateRow) -> Void)? = nil) throws -> [SSDUpdateRow] {
         guard source.index.format == "kh.apps.v1", !source.index.apps.isEmpty else { throw khuFail("This SSD has no supported apps list.") }
         var ids = Set<String>(), bundles = Set<String>()
         for app in source.index.apps {
@@ -45,6 +46,9 @@ public enum SSDUpdate {
             var rows: [SSDUpdateRow] = []
             var destinations = Set<String>()
             for app in source.index.apps {
+                if shouldCancel?() == true {
+                    throw khuFail("Cancelled by user; any apps already updated were kept, and remaining apps were skipped.")
+                }
                 func row(_ status: String, _ reason: String? = nil) -> SSDUpdateRow {
                     SSDUpdateRow(id: app.id, name: app.name, status: status, reason: reason)
                 }

@@ -347,6 +347,24 @@ public enum Connect {
         return entries.first?.range(of: "=>\\s*true", options: .regularExpression) != nil
     }
 
+    /// Reads the LaunchAgent's current login state from its plist and `launchctl print-disabled`.
+    public static func loginAgentStatus(home: URL = FileManager.default.homeDirectoryForCurrentUser,
+                                        shell: Shell = SystemShell()) -> (enabled: Bool, detail: String) {
+        let label = "com.khupdater.agent"
+        let plist = home.appendingPathComponent("Library/LaunchAgents/\(label).plist")
+        guard FileManager.default.fileExists(atPath: plist.path) else {
+            return (false, "Not installed: the LaunchAgent file is missing from LaunchAgents.")
+        }
+        if let disabled = try? shell.run("/bin/launchctl", arguments: ["print-disabled", "gui/\(getuid())"], timeout: 5),
+           let isDisabled = Self.disabledState(disabled) {
+            if isDisabled {
+                return (false, "Disabled in macOS Login Items. Open System Settings > General > Login Items & Extensions to allow it.")
+            }
+            return (true, "Enabled: the helper starts at login so this Mac keeps getting updates.")
+        }
+        return (true, "Installed: the helper start file is present in LaunchAgents.")
+    }
+
     /// Repair an existing, saved setup without a pairing code: keep every saved byte and rebuild
     /// the incomplete helper files and start file from this Launcher's verified kit. The saved
     /// trust, controller, name, apps, settings and pauses are never rewritten, and nobody is

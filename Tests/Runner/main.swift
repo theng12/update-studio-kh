@@ -1259,7 +1259,7 @@ func agentAndServerTests() {
         let firstItem = publisherNotes.items.first!.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
             .replacingOccurrences(of: "\"", with: "&quot;")
-        expect(s.statusHTML().contains("id=whats-new-pill title=\"What's New in Update Studio KH \(publisherNotes.version)\">")
+        expect(s.statusHTML().contains("id=whats-new-pill title=\"What's New in Studio Launcher KH \(publisherNotes.version)\">")
                && s.statusHTML().contains("<dialog id=whats-new aria-labelledby=whats-new-title>")
                && s.statusHTML().contains(firstItem), "the pill opens What's New with the top CHANGELOG entry")
         // A retired app keeps its published entry (a published version is never withdrawn) but the page

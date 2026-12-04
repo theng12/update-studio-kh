@@ -304,6 +304,7 @@ const tickOnly=(k,v)=>k==='extensions'?undefined:k=='progress'&&v?{c:v.done!=nul
 const signature=()=>JSON.stringify([view,sort,tab,inst,q,showHidden,detail,extDetail,settingsOpen,whatsNewOpen,showAll,selected.size,S],tickOnly);
 let sig='';
 function render(state){if(state)Object.assign(S,state);
+ const chk=$('check');if(chk){chk.disabled=false;chk.textContent='Check sources'}
  if(!viewFromMac&&S.settings&&S.settings.viewMode){view=S.settings.viewMode;viewFromMac=true}
  // A join that took effect clears both drafts, so a later open does not offer an address this Mac left.
  if(joinAddr!==null&&S.connection?.destination===joinAddr.trim()){joinAddr=null;joinCode=null}
@@ -453,8 +454,8 @@ function drawExtDetail(){const x=extById(extDetail);if(!x){extDetail=null;return
    el('div',{},el('h4',{},'Release'),el('dl',{class:'facts'},facts.map(f=>el('div',{},el('dt',{},f[0]),el('dd',{class:'num'},f[1])))),
     x.saved?el('p',{class:'sub'},'Saved as '+x.saved+' in your Downloads folder.'):
      el('p',{class:'sub'},'Nothing is saved on this Mac yet; Download puts the zip in your Downloads folder.'))));
- document.body.append(el('div',{class:'scrim d',onclick:()=>{extDetail=null;closeLayers()}},sheet));
- sig=signature()}
+ const scrim=el('div',{class:'scrim d',onclick:()=>{extDetail=null;closeLayers()}},sheet);document.body.append(scrim);
+ trapSheet(scrim,again);sig=signature()}
 function drawExtensions(kind){const state=S.extensions||{status:'idle'};
  const box=$('extPanel');if(!box)return;
  const check=()=>post({action:'checkExtensions'});
@@ -501,7 +502,17 @@ function paintAuto(){const a=$('auto'),manual=!!S.settings.checkManually,on=auto
  a.textContent='Automatic updates '+(on?'on':'off');
  a.title=manual?'Updates are checked by hand. Choose Automatically in Settings to use this switch.'
   :on?'Updates install by themselves. Press to make them wait for you.':'Updates wait for you. Press to install them by themselves.'}
-function closeLayers(){document.querySelectorAll('.scrim,.menu').forEach(x=>x.remove())}
+let sheetTrap=null,sheetRestore=null;
+function closeLayers(){if(sheetTrap){document.removeEventListener('keydown',sheetTrap,true);sheetTrap=null}
+ document.querySelectorAll('.scrim,.menu').forEach(x=>x.remove());
+ if(!detail&&!extDetail&&!settingsOpen&&!whatsNewOpen&&sheetRestore){const r=sheetRestore.isConnected?sheetRestore:document.getElementById('gear');sheetRestore=null;if(r&&r.focus)r.focus()}}
+function trapSheet(scrim,again){if(sheetTrap){document.removeEventListener('keydown',sheetTrap,true);sheetTrap=null}
+ if(!again&&!sheetRestore)sheetRestore=document.activeElement;
+ const focusables=()=>[...scrim.querySelectorAll('button,input,select,a,summary')].filter(n=>!n.disabled&&!n.hidden);
+ sheetTrap=e=>{if(e.key!=='Tab')return;const f=focusables();if(!f.length)return;if(e.preventDefault)e.preventDefault();if(e.stopPropagation)e.stopPropagation();
+  const i=f.indexOf(document.activeElement),next=e.shiftKey?(i<=0?f.length-1:i-1):(i<0||i>=f.length-1?0:i+1);f[next]?.focus?.()};
+ document.addEventListener('keydown',sheetTrap,true);
+ if(!again){const f=focusables();if(f.length&&f[0].focus)f[0].focus()}}
 function openMenu(a,anchor){document.querySelectorAll('.menu').forEach(x=>x.remove());const items=[];
  const add=(label,action,cls)=>items.push(el('button',{class:cls||'',role:'menuitem',onclick:()=>{m.remove();action()}},label));
  // The drive's own first copy. Newer than the feed, it is the update and comes first; older, it is
@@ -560,6 +571,7 @@ function drawDetail(){const list=visible()[0],i=list.findIndex(a=>a.id==detail.i
     notes.length>5?el('button',{class:'more',onclick:()=>{showAll[a.id]=!showAll[a.id];drawDetail()}},showAll[a.id]?'Show fewer':'Show '+(notes.length-5)+' more'):null)));
  const scrim=el('div',{class:'scrim d',onclick:()=>{detail=null;closeLayers()}},sheet);document.body.append(scrim);
  if(detail.notes){detail.notes=false;sheet.querySelector('#changes').scrollIntoView({block:'center'})}
+ trapSheet(scrim,again);
  // The dialog now shows exactly what the state holds, so a following tick writes counters into it
  // instead of rebuilding it under the person's hands.
  sig=signature()}
@@ -572,7 +584,7 @@ function drawWhatsNew(){const again=!!document.querySelector('.scrim.w');documen
   el('div',{class:'top'},el('div',{class:'t'},el('h3',{},'What’s New'),el('div',{class:'sub'},'Studio Launcher KH '+(S.version||'')))),
   el('div',{class:'body'},notes.length?el('ul',{class:'changes'},notes.map(n=>el('li',{},n))):el('p',{class:'sub'},'No notes for this version.')),
   el('div',{class:'bottom'},el('button',{class:'btn primary',onclick:close},'Done')));
- document.body.append(el('div',{class:'scrim w',onclick:close},sheet));sig=signature()}
+ const scrim=el('div',{class:'scrim w',onclick:close},sheet);document.body.append(scrim);trapSheet(scrim,again);sig=signature()}
 function drawSettings(){const again=!!document.querySelector('.scrim.s');document.querySelectorAll('.scrim.s').forEach(x=>x.remove());const s=S.settings,c=S.connection||{destination:'',machine:''};
  const set=(key,value)=>post({action:'setting',key,value});
  const check=(key,label,on,note,disabled)=>el('div',{},el('div',{class:'row'+(disabled?' dis':'')},el('label',{},el('input',{type:'checkbox',checked:on,disabled,onchange:e=>set(key,e.target.checked)}),label)),note?el('p',{class:'note'},note):null);
@@ -628,17 +640,18 @@ function drawSettings(){const again=!!document.querySelector('.scrim.s');documen
    el('section',{},el('h4',{},'Appearance'),seg('appearance',[['system','System'],['light','Light'],['dark','Dark']],s.appearance),
     el('p',{class:'note',style:'margin-left:0'},'System matches this Mac. Light and Dark force that look.')),
    el('section',{},el('h4',{},'In the background'),check('menuBarWhenClosed','Keep the icon in the menu bar when this window is closed',s.menuBarWhenClosed,null),
-    check('login','Start at login',true,'Always on: the helper starts at login so this Mac keeps getting updates.',true)),
+    check('login','Start at login',S.startAtLogin?!!S.startAtLogin.enabled:true,S.startAtLogin?S.startAtLogin.detail:'Always on: the helper starts at login so this Mac keeps getting updates.',true)),
    el('section',{},el('h4',{},'Log'),seg('logVerbosity',[['quiet','Quiet'],['normal','Normal'],['verbose','Verbose']],s.logVerbosity||'normal'),
     el('p',{class:'note',style:'margin-left:0'},'What the helper did on this Mac, kept for this run and the two before it. A change applies on the helper’s next start; no rebuild.'),
     el('p',{class:'note',style:'margin-left:0'},el('code',{style:'user-select:text;word-break:break-all'},S.logPath||'—'))),
    el('section',{},el('h4',{},'About'),el('p',{class:'ver'},'Studio Launcher KH v'+(S.version||'unknown')))),
   el('div',{class:'bottom'},el('button',{class:'btn primary',onclick:()=>{settingsOpen=false;closeLayers()}},'Done')));
- document.body.append(el('div',{class:'scrim s',onclick:()=>{settingsOpen=false;closeLayers()}},sheet));sig=signature()}
+ const scrim=el('div',{class:'scrim s',onclick:()=>{settingsOpen=false;closeLayers()}},sheet);document.body.append(scrim);trapSheet(scrim,again);sig=signature()}
 $('vgrid').onclick=()=>{view='grid';store.set('view',view);post({action:'setting',key:'viewMode',value:'grid'});render()};$('vlist').onclick=()=>{view='list';store.set('view',view);post({action:'setting',key:'viewMode',value:'list'});render()};
 $('sort').onchange=e=>{sort=e.target.value;store.set('sort',sort);render()};$('q').oninput=e=>{q=e.target.value.trim().toLowerCase();render()};
 for(const b of document.querySelectorAll('#instseg button'))b.onclick=()=>{inst=b.getAttribute('data-inst');store.set('inst',inst);render()};
-$('all').onclick=()=>post({action:'updateAll'});$('check').onclick=()=>post({action:'check'});$('gear').onclick=()=>{settingsOpen=true;drawSettings()};$('whatsNew').onclick=showWhatsNew;
+$('all').onclick=()=>{const n=S.apps.filter(a=>a.managed&&!a.statusOnly&&a.available&&(a.status=='Update available'||a.status=='Failed'||a.status=='Downloaded')).length;if(!n)return;ask('Update '+n+' app'+(n==1?'':'s')+'?','Update',ok=>{if(ok)post({action:'updateAll'})})};
+$('check').onclick=()=>{const b=$('check');b.disabled=true;b.textContent='Checking\u2026';post({action:'check'})};$('gear').onclick=()=>{settingsOpen=true;drawSettings()};$('whatsNew').onclick=showWhatsNew;
 $('update').onclick=()=>post({action:'update',app:'updater'});$('support').onclick=()=>post({action:'support'});
 $('auto').onclick=()=>{if(S.settings.checkManually)return;post({action:'setting',key:'autoInstall',value:!autoOn()})};
 document.addEventListener('click',e=>{if(!e.target.closest('.menu'))document.querySelectorAll('.menu').forEach(x=>x.remove())});

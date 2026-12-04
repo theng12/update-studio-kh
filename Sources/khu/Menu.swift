@@ -355,6 +355,11 @@ final class HelperMenu: NSObject, NSMenuDelegate, NSApplicationDelegate, @unchec
         window?.showWhatsNew()
     }
 
+    @objc func openSettingsFromMenu() {
+        showWindow()
+        window?.showSettings()
+    }
+
     func alert(_ title: String, _ text: String) {
         NSApp.activate(ignoringOtherApps: true)
         let a = NSAlert(); a.messageText = title; a.informativeText = text; a.runModal()

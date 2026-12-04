@@ -295,8 +295,8 @@ public enum WhatsNew {
         public var date: String?
         public var items: [String]
     }
-    public static let publisher = try! JSON.decode([Entry].self, from: Data(Changelog.textJSON.utf8))
-    public static let launcher = try! JSON.decode([Entry].self, from: Data(Changelog.launcherJSON.utf8))
+    public static let publisher = (try? JSON.decode([Entry].self, from: Data(Changelog.launcherJSON.utf8))) ?? []
+    public static let launcher = (try? JSON.decode([Entry].self, from: Data(Changelog.launcherJSON.utf8))) ?? []
     public static func lines(for version: String) -> [String] {
         launcher.first { $0.version == version }?.items ?? []
     }

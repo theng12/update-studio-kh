@@ -4,7 +4,7 @@ import Foundation
 enum SSDCommand {
     static func run(volume: URL, indexSHA256: String? = nil) -> Never {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "development"
-        SSDUpdateWindow.run(volume: volume, version: version) { report in
+        SSDUpdateWindow.run(volume: volume, version: version) { report, shouldCancel in
             let root = volume.standardizedFileURL.resolvingSymlinksInPath()
             let index = try SSDUpdate.index(at: root, sha256: indexSHA256)
             let home = FileManager.default.homeDirectoryForCurrentUser
@@ -17,7 +17,8 @@ enum SSDCommand {
             let source = SSDSource(volume: root.lastPathComponent, root: root, index: index)
             SparkleInstallMarker.set("ssd")
             defer { SparkleInstallMarker.set(nil) }
-            let rows = try SSDUpdate.run(source: source, stateDir: state, apps: config?.apps ?? [:], progress: { row in
+            let rows = try SSDUpdate.run(source: source, stateDir: state, apps: config?.apps ?? [:],
+                                         shouldCancel: shouldCancel, progress: { row in
                 report("\(row.name): \(row.status.replacingOccurrences(of: "_", with: " "))" + (row.reason.map { " — " + $0 } ?? ""))
             })
             let accepted: Set<String> = ["installed", "updated", "repaired", "current", "not_installed"]

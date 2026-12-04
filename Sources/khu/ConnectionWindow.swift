@@ -473,7 +473,7 @@ final class ConnectionWindow: NSObject, NSWindowDelegate {
             // claim at the publisher — and the window closes the moment it does, either way.
             stopping = true
             cancelButton.isEnabled = false
-            show("Stopping when this attempt finishes…", color: nil, spinning: true)
+            show("Stopping when this attempt finishes (bounded timeout)…", color: nil, spinning: true)
             return
         }
         if state == .done { finish(.connected); return }
@@ -488,6 +488,14 @@ final class ConnectionWindow: NSObject, NSWindowDelegate {
     }
 
     // MARK: NSWindowDelegate
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if state == .working {
+            cancelPressed()
+            return false
+        }
+        return true
+    }
 
     func windowWillClose(_ notification: Notification) {
         if state == .working {

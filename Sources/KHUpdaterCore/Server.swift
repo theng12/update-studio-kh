@@ -576,7 +576,7 @@ public final class FeedServer: @unchecked Sendable {
             var pairedByCode = false
             if let sent = object["code"] {
                 guard var pairing = state.pairing else {
-                    return Self.text(403, "this publisher has no pairing code yet; ask its owner to click New code in Update Studio KH")
+                    return Self.text(403, "this publisher has no pairing code yet; ask its owner to click New code in Studio Launcher KH")
                 }
                 guard !pairing.locked(at: now) else {
                     return Self.text(429, "too many wrong pairing codes; wait \(EnrolPolicy.pairingLockMinutes) minutes and try again")
@@ -591,7 +591,7 @@ public final class FeedServer: @unchecked Sendable {
                     state.pairing = pairing
                     return left <= 0
                         ? Self.text(429, "that pairing code is wrong, and that was the last try: wait \(EnrolPolicy.pairingLockMinutes) minutes and try again")
-                        : Self.text(403, "that pairing code is wrong; check the code shown in Update Studio KH (\(left) \(left == 1 ? "try" : "tries") left before a \(EnrolPolicy.pairingLockMinutes)-minute lock)")
+                        : Self.text(403, "that pairing code is wrong; check the code shown in Studio Launcher KH (\(left) \(left == 1 ? "try" : "tries") left before a \(EnrolPolicy.pairingLockMinutes)-minute lock)")
                 }
                 pairing.wrongTries = 0
                 pairing.lockedUntil = nil
@@ -615,7 +615,7 @@ public final class FeedServer: @unchecked Sendable {
             // Anything on the tailnet can reach this route, so a window must not be enough to
             // impersonate a Mac that is already here and receive its orders.
             guard state.machines[machine] == nil || retry || pairedByCode else {
-                return Self.text(409, "This Mac's name is already in use. Enter the pairing code from Update Studio KH on this Mac's Pair again screen to reclaim it.")
+                return Self.text(409, "This Mac's name is already in use. Enter the pairing code from Studio Launcher KH on this Mac's Pair again screen to reclaim it.")
             }
             let replaced = state.machines[machine]
             // A resend and a replacement are not new Macs: neither spends a window slot.
@@ -1095,7 +1095,7 @@ public final class FeedServer: @unchecked Sendable {
         }
         let state: ServerState
         do { state = try StateStore.read(in: stateDir) } catch {
-            return "<!doctype html><meta charset=utf-8><title>Update Studio KH</title><h1>Update Studio KH</h1>"
+            return "<!doctype html><meta charset=utf-8><title>Studio Launcher KH</title><h1>Studio Launcher KH</h1>"
                 + "<p><b>The state file cannot be read</b>: \(h("\(error)")). It was left untouched.</p>"
         }
         let feed = FeedPublisher.loadFeed(from: feedDir)
@@ -1394,11 +1394,11 @@ public final class FeedServer: @unchecked Sendable {
         let currentVersion = latest?.version ?? "unknown"
         // The Launcher names the version it is running; a browser without one sees the published one.
         let shownVersion = appVersion.flatMap { $0.range(of: #"^[0-9][0-9.]*$"#, options: .regularExpression) == nil ? nil : $0 } ?? currentVersion
-        let news = WhatsNew.dialogBody(app: "Update Studio KH", shown: shownVersion, entries: WhatsNew.publisher, escape: h)
+        let news = WhatsNew.dialogBody(app: "Studio Launcher KH", shown: shownVersion, entries: WhatsNew.publisher, escape: h)
         // The footer group: version + What's New pill, an icon-only Check, and a tiny update only
         // when the feed offers one this page is not running yet.
-        let pill = "<button type=button class=pill id=whats-new-pill title=\"What's New in Update Studio KH \(h(shownVersion))\"><span class=nm>Update Studio KH</span><span class=v>v\(h(shownVersion))</span></button>"
-        let support = "<section data-view=support><div class=pagehead><div><h2>Support this app</h2><p class=sub>Update Studio KH is free, and every feature is unlocked.</p></div></div>"
+        let pill = "<button type=button class=pill id=whats-new-pill title=\"What's New in Studio Launcher KH \(h(shownVersion))\"><span class=nm>Studio Launcher KH</span><span class=v>v\(h(shownVersion))</span></button>"
+        let support = "<section data-view=support><div class=pagehead><div><h2>Support this app</h2><p class=sub>Studio Launcher KH is free, and every feature is unlocked.</p></div></div>"
             + "<div class=settingslist><div class=setting><div><h3>A one-time donation</h3><p class=sub>Optional, and it never unlocks or blocks anything. It supports the work behind this app.</p></div>"
             + "<div><a class=donate href=\"https://nowpayments.io/donation/studiokh\">Donate once</a><p class=sub>Opens in your browser at nowpayments.io.</p></div></div></div></section>"
         // Filters and search (kept across the refresh), open rows kept open, confirm, copy, countdown.
@@ -1449,10 +1449,10 @@ public final class FeedServer: @unchecked Sendable {
         setTimeout(tick,REFRESH*1000);
         """#.replacingOccurrences(of: "REFRESH", with: isOpen ? "10" : "30") + "</script>"
         return """
-        <!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark"><noscript><meta http-equiv=refresh content=\(isOpen ? 10 : 30)></noscript><title>Update Studio KH</title>
+        <!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content="light dark"><noscript><meta http-equiv=refresh content=\(isOpen ? 10 : 30)></noscript><title>Studio Launcher KH</title>
         <style>\(Self.pageStyle)\(PublisherFleet.style)</style></head>
-        <body><aside class=side aria-label="Update Studio KH">
-        <div class=brand>\(Self.mark)<div><h1>Update Studio KH</h1><p class=sub>Apps across your Macs</p></div></div>
+        <body><aside class=side aria-label="Studio Launcher KH">
+        <div class=brand>\(Self.mark)<div><h1>Studio Launcher KH</h1><p class=sub>Apps across your Macs</p></div></div>
         <nav aria-label="Views">
         <a class=connectrow href=#connect data-tab=connect>\(icon("plus"))<span>Connect a Mac</span></a><div class=sep></div>
         <a href=#macs data-tab=macs>\(icon("macs"))<span>Macs</span></a>
