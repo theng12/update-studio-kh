@@ -779,10 +779,20 @@ public enum FeedGenerator {
         if let previous {
             // A row may not disappear while its repo still publishes: an app dropped from the list
             // while its release exists is a finding, never a quiet disappearance.
+            // If another row in `feed.apps` carries the same repo and bundleID, the app was
+            // intentionally renamed to a new feed id rather than dropped.
             for app in previous.apps.keys.sorted() where feed.apps[app] == nil {
-                guard let raw = previous.apps[app]?.url, let repo = repoName(from: raw) else {
+                guard let prevRow = previous.apps[app], let raw = prevRow.url, let repo = repoName(from: raw) else {
                     throw khuFail("refused: row \(app) would disappear and its address names no repo; nothing was generated")
                 }
+                let renamed = feed.apps.values.contains { row in
+                    guard let nextUrl = row.url, repoName(from: nextUrl) == repo else { return false }
+                    if let oldBundle = prevRow.bundleID, let newBundle = row.bundleID {
+                        return oldBundle == newBundle
+                    }
+                    return true
+                }
+                if renamed { continue }
                 if let release = try latestRelease(repo: repo, gh: gh) {
                     throw khuFail("refused: row \(app) would disappear while \(repo) still publishes \(release.tag); nothing was generated")
                 }
