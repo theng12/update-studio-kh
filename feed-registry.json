@@ -45,17 +45,6 @@
       "hold_since": "0.1.82",
       "kind": "app-dmg"
     },
-    "business-studio": {
-      "name": "Business Studio KH",
-      "bundle_id": "com.terranash.mediastudiokh",
-      "bundle_name": "Business Studio KH.app",
-      "type": "business",
-      "tagline": "Product photos, labels and catalogs, from one product library",
-      "description": "Runs the day-to-day of the businesses: product photos, labels, catalogs, purchasing, fuel, fixed assets and people. Product details are entered once and drive everything else. It works on one Mac or on several Macs sharing one catalog, with a browser view for phones.",
-      "hold_url": "http://127.0.0.1:13181/api/maintenance/hold",
-      "hold_since": "0.1.110",
-      "kind": "app-dmg"
-    },
     "printer-studio": {
       "name": "Printer Studio KH",
       "bundle_id": "com.theng12.printerstudio",
